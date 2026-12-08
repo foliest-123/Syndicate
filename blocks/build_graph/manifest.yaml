@@ -2,18 +2,22 @@
 {
   "name": "build_graph",
   "version": "0.1.0",
-  "description": "STUB: Build a runtime relationship graph from binding raw tables.",
+  "description": "Build a deterministic runtime knowledge graph (GraphFile) of customers, accounts, employers, bureau loans and lenders from binding raw tables, without relying on graph.json.",
   "use_when": [
-    "Build a runtime relationship graph from binding raw tables."
+    "Build a runtime relationship graph from raw.customers, raw.accounts, raw.employers and raw.bureau_loans for downstream underwriting or entity lookup.",
+    "Attribute primary and joint account holders, current employers, bureau loans and lenders without leaking city, labels or calculated KPIs."
   ],
   "not_for": [
-    "Production use until the implementation and block-specific checks are complete."
+    "Computing financial KPIs such as net monthly income, savings trends, DTI or maximum loan amounts.",
+    "Inferring joint bureau-loan liability or historical employer links not present in the raw tables.",
+    "Storing transaction-level nodes, transaction descriptions, city or answer-key labels."
   ],
   "inputs": [],
   "outputs": [
     {
       "name": "graph",
-      "type": "GraphFile"
+      "type": "GraphFile",
+      "description": "Validated GraphFile with deterministic prefixed node IDs and holds, employed_by, has_loan and lent_by edges."
     }
   ],
   "data_needed": [

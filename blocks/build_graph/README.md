@@ -1,12 +1,12 @@
 # build_graph
 
-Status: **stub, not implemented**. Owner: P1; M1 backup.
+Status: **implemented**. Owner: Anusha (P1; M1 backup).
 
 Build a runtime relationship graph from binding raw tables.
 
 ## Inputs
 
-No pipeline payload. Read the declared raw/clean/KPI tables through `ctx.store`.
+No pipeline payload. Read the declared raw tables through `ctx.store`.
 
 ## Outputs
 
@@ -20,18 +20,12 @@ Writes: none.
 
 ## Implementation checklist
 
-- [ ] Create prefixed customer, account, employer, loan and lender node IDs.
-- [ ] Add holds edges for both holders and employed_by, has_loan and lent_by relationships.
-- [ ] Assign stable loan ordinals and ensure every endpoint exists.
-- [ ] Return GraphFile; do not require graph.json or invent joint bureau-loan links.
+- [x] Create prefixed customer, account, employer, loan and lender node IDs (`customer:<id>`, `account:<id>`, `employer:<id>`, `loan:<customer_id>:<ordinal>`, `lender:<name>`).
+- [x] Add `holds` edges for both primary and joint holders, plus `employed_by`, `has_loan` and `lent_by` relationships.
+- [x] Assign stable zero-based loan ordinals per customer sorted by `(lender, product, end_date, monthly_payment)` and ensure every edge endpoint exists.
+- [x] Return `GraphFile`; do not require `graph.json` or invent joint bureau-loan links or missing entities.
 
 ## Done when
 
-- [ ] Both holders find a shared account or mortgage; IDs and ordering are deterministic.
-- [ ] No city, labels or unagreed extra columns enter the graph.
-
-## Development rules
-
-Use the provided context APIs. Do not import another block. Keep local record shapes aligned with `docs/INTERFACES.md`. Replace the test placeholder with small fixtures covering normal, boundary, invalid-input and failure paths. Model checks use FakeModel. No tests or pipeline runs were performed when creating this scaffold.
-
-`run()` intentionally raises `NotImplementedError`; it does not return empty or fabricated successful results. Manifest ports match the draft models, but business behaviour and integration remain to be implemented.
+- [x] Both holders find a shared account or mortgage; IDs and ordering are deterministic.
+- [x] No city, labels or unagreed extra columns enter the graph.
