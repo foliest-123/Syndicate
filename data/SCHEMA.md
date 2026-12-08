@@ -1,217 +1,302 @@
-# Data schema: statement 2, Retail Banking: Pre-approve home loan offers for existing customers
+# data/SCHEMA.md: Statement 2 (Retail Banking), agreed layout
 
-Agreed by: Team A and Team B | Date: 2026-12-07 | Version: 1
+Both Retail Banking teams commit this exact file as `data/SCHEMA.md`. The judges score with it. It covers only what the statement leaves open, plus the category definitions the statement asks for. Anything the statement fixes (files, columns, value lists, policy values, the intent rule, the decision order, answer key fields, pass test) still applies and cannot be changed here. Where this file and the statement disagree, the statement wins.
 
-Both teams on this statement generate data in exactly this layout, so either
-team's system runs on the other team's data, and judges can swap them. Change it
-only by agreement of both teams, and bump the version.
+Version 1\. The file is binding as written. Both teams may switch a "Choice made for you" (last sections) to its listed alternative together, by Tuesday 8 Dec, 12:00. After that it is frozen.
 
-Conventions (all statements): CSV is UTF-8
+---
 
-CSV files are UTF-8 with a header row and comma separated. Dates use `YYYY-MM-DD`. Months use `YYYY-MM`. Lists inside JSON records are arrays. Empty CSV cells represent null. Money is in INR. Transaction `amount` is always positive; `direction` determines whether it is a credit or debit.
+## 1\. General formats
 
-The generator uses `random.Random(seed)`. The same seed produces the same generated files. The decision date is always the last day of a calendar month.
+- CSV: UTF-8, header row, comma-separated, text containing commas or double quotes in double quotes, with a double quote inside written twice (standard CSV quoting).  
+- Dates `YYYY-MM-DD`. Months `YYYY-MM`. Lists inside a cell are pipe-separated. Booleans `true` / `false`. Empty cell \= no value.  
+- Money is in INR, no currency symbol, no digit grouping, two decimal places in every CSV (`500000.00`). Values derived from it (net monthly income, obligations) are computed unrounded.  
+- `meta.json`: `{"statement": 2, "seed": n, "as_of_date": "YYYY-MM-DD", "params": {...}}`. `params` holds exactly the eight keys the statement names, with its values. `bank_name` is a string taken from the bank pool in section 3, picked by the seed. Nothing else goes in `params`.  
+- `as_of_date` is any month end the generator picks from the seed.  
+- **History window:** the 18 calendar months ending with the month of `as_of_date`. For `as_of_date` \= 2026-11-30, transactions run from 2025-06-01 to 2026-11-30.  
+- No extra columns in any file.
 
-## Files
+## 2\. Ids
 
-| Path in DATA_DIR | Rows / files | What one row or file is |
-|---|---:|---|
-| `customers.csv` | 1,000 | One existing bank customer |
-| `employers.csv` | 80 | One employer |
-| `accounts.csv` | 1,500 | One bank account. A joint account is stored once and identifies the second holder in `joint_with` |
-| `transactions.csv` | 406,980 for seed 42; at least 405,000 | One transaction. The generator creates at least 15 transactions per account per month for 18 months, plus additional planted and savings-balance transactions |
-| `label_queue.csv` | 2,000 | One transaction ID that the system must categorise |
-| `bureau_summary.csv` | 1,000 | One credit bureau summary per customer |
-| `bureau_loans.csv` | 265 for seed 42 | One loan or credit obligation reported for a customer |
-| `credit_policy.md` | 1 | Syndicate Bank credit policy copied from `templates/credit_policy.md` |
-| `meta.json` | 1 | Statement number, seed, as-of date and fixed policy parameters |
-| `_key/answer_key.json` | 1 | Evaluation truth. The system must never read this file |
+| Entity | Format | Example |
+| :---- | :---- | :---- |
+| Customer | `CU` \+ 4 digits | `CU0001` |
+| Employer | `EM` \+ 3 digits | `EM014` |
+| Account | `AC` \+ 5 digits | `AC00418` |
+| Transaction | `TX` \+ 8 digits | `TX00031877` |
+| Policy clause | `§n.m`, as numbered in that data folder's `credit_policy.md` | `§3.2` |
 
-The transaction count can be higher than 405,000 because the generator adds planted transactions and savings balance adjustments. The exact count for a seed is printed by the generator.
+Transaction ids rise with time within each account: sorting an account's rows by `(date, txn_id)` gives the order in which `balance_after` was computed.
 
-## Tables
+## 3\. Value lists
 
-All columns below are binding columns from the statement. The generator does not add extra CSV columns.
+The statement fixes `employment_type`, account `type`, `direction`, `score_band`, `product` and the 16 transaction categories. This section adds only the lists it leaves open. Every name below is invented, except the cities.
 
-### `customers.csv`
+- **Cities (10):** Mumbai, Delhi, Bengaluru, Chennai, Hyderabad, Pune, Kolkata, Ahmedabad, Jaipur, Kochi. City names are the only real places in the data.  
+- **Employer sectors (10):** `it_services`, `manufacturing`, `retail`, `healthcare`, `education`, `logistics`, `financial_services`, `public_sector`, `hospitality`, `construction`.  
+- **Employer names:** invented, one coined word plus a sector word plus `Pvt Ltd` or `Ltd`, for example `Kestrelworks Technologies Pvt Ltd`, `Bluefinch Logistics Ltd`, `Orbitlane Packaging Pvt Ltd`. The part before the suffix (the *short name*) is unique across `employers.csv`. Descriptions match it ignoring case. Every salary description contains its employer's short name, and no other description contains any employer's short name.  
+- **Bank pool, for `bank_name` (5):** Vellora Bank, Ashvale Bank, Northmere Bank, Cobaltreach Cooperative Bank, Palmgrove Bank.  
+- **Other lenders, for `bureau_loans.lender` (5, plus the four banks not chosen as `bank_name`):** Coralstone Housing Finance, Hollowcrest Home Finance, Quillon Credit, Ferncastle Finance, Amberleaf Auto Finance.  
+- **People named in descriptions** (landlords, buyers, payees) appear as a first name and one initial, e.g. `RAJESH K`. No surnames, so nothing hints at religion, caste or community.
 
-| Column | Type | Binding? | Description |
-|---|---|---|---|
-| `customer_id` | string | binding | Unique customer ID |
-| `city` | string | binding | Customer city. It must not affect underwriting decisions |
-| `employment_type` | enum | binding | `salaried` or `self_employed` |
-| `employer_id` | string | binding | Current employer ID. Empty for a self-employed customer |
-| `months_with_bank` | integer | binding | Number of months the customer has banked with Syndicate Bank |
+## 4\. Files: agreed details per column
 
-### `employers.csv`
+**customers.csv**
 
-| Column | Type | Binding? | Description |
-|---|---|---|---|
-| `employer_id` | string | binding | Unique employer ID |
-| `name` | string | binding | Employer name |
-| `sector` | string | binding | Employer's business sector |
+- `employer_id` is empty for self\_employed customers and filled for every salaried one.  
+- `months_with_bank` is a whole number: calendar months from the customer's earliest `opened_on` (across accounts they hold or are joint on) to `as_of_date`.
 
-### `accounts.csv`
+**employers.csv**
 
-| Column | Type | Binding? | Description |
-|---|---|---|---|
-| `account_id` | string | binding | Unique account ID |
-| `customer_id` | string | binding | Primary customer associated with the account |
-| `type` | enum | binding | `current`, `savings`, `mortgage`, or `personal_loan` |
-| `opened_on` | date | binding | Date the account was opened |
-| `joint_with` | string | binding | Second customer ID for a joint account; empty otherwise |
+- Every `employer_id` used in `customers.csv`, and every employer named in a salary description, has a row.
 
-A joint account is stored once. Its transactions and savings balance count in full for both the primary customer and the customer in `joint_with`.
+**accounts.csv**
 
-### `transactions.csv`
+- `customer_id` is the first holder. `joint_with`, when filled, is the second holder: another customer in `customers.csv`, never the same one. A joint account appears once.  
+- Every customer holds at least one current or savings account, alone or jointly.  
+- `opened_on` is on or before the account's first transaction.  
+- Mortgage and personal\_loan accounts carry no rows in `transactions.csv`. Their instalments show as debits on a current or savings account the holder holds, alone or jointly. The statement's "about 15 per account per month" applies to current and savings accounts.
 
-| Column | Type | Binding? | Description |
-|---|---|---|---|
-| `txn_id` | string | binding | Unique transaction ID |
-| `account_id` | string | binding | Account where the transaction occurred |
-| `date` | date | binding | Transaction date |
-| `amount` | decimal | binding | Positive transaction amount in INR |
-| `direction` | enum | binding | `credit` or `debit` |
-| `balance_after` | decimal | binding | Account balance after the transaction |
-| `description` | string | binding | Messy merchant-style transaction description |
+**transactions.csv**
 
-There is no category column in this CSV. The system must infer the category from the transaction description and available customer/account context. The generator keeps the expected category in the answer key only for the labelled transactions.
+- `amount` and `balance_after` have two decimals. `balance_after` is never negative and equals the previous row's `balance_after` plus or minus `amount`, in `(date, txn_id)` order.  
+- `description` rules are in section 5\.  
+- Every own\_transfer has both legs: a debit on one account and a credit of the same amount on the other, same date.  
+- Salaried customers get one salary credit in each month they are paid, dated the 1st to the 28th, plus occasional bonus credits from the same employer. Salaried customers get no business\_income credits. Self-employed customers get no salary credits.
 
-### `label_queue.csv`
+**label\_queue.csv**
 
-| Column | Type | Binding? | Description |
-|---|---|---|---|
-| `txn_id` | string | binding | Transaction ID to categorise. Each ID refers to a row in `transactions.csv` |
+- One column, `txn_id`. 2,000 distinct ids, all in `transactions.csv`, at least 40 per category.
 
-The queue contains 2,000 transaction IDs. The answer key provides the expected category for 500 of those IDs.
+**bureau\_summary.csv**
 
-### `bureau_summary.csv`
+- One row for every customer. `defaults_24m` is a whole number, 0 or more.
 
-| Column | Type | Binding? | Description |
-|---|---|---|---|
-| `customer_id` | string | binding | Customer ID |
-| `score_band` | enum | binding | Credit score band `A`, `B`, `C`, `D`, or `E` |
-| `defaults_24m` | integer | binding | Number of defaults in the last 24 months |
+**bureau\_loans.csv**
 
-### `bureau_loans.csv`
+- `monthly_payment` \> 0, two decimals.  
+- A mortgage account at this bank has `product` home\_loan; a personal\_loan account has `product` personal\_loan. Every `bank_name` row with one of these products matches such an account.  
+- A joint mortgage or personal\_loan account at this bank has a row for each of its two holders.  
+- Every mortgage account at this bank has an `end_date` at least 24 months after `as_of_date`.  
+- A `card` row's `end_date` is the card's expiry, always at least 24 months after `as_of_date`.  
+- No two rows share `customer_id`, `lender`, `product` and `end_date`; together they are the row id (section 9).  
+- Each active home\_loan, personal\_loan or auto\_loan row has a matching monthly debit of the same amount on a current or savings account the customer holds, alone or jointly (home\_loan\_payment or loan\_payment), in every history month in which it was active. A joint loan's two rows share one debit.
 
-| Column | Type | Binding? | Description |
-|---|---|---|---|
-| `customer_id` | string | binding | Customer ID |
-| `lender` | string | binding | Lender name |
-| `product` | enum | binding | `home_loan`, `personal_loan`, `auto_loan`, or `card` |
-| `monthly_payment` | decimal | binding | Monthly payment in INR |
-| `end_date` | date | binding | Loan end date |
+**credit\_policy.md**
 
-Every Syndicate Bank mortgage and personal-loan account has a corresponding row in this file with `lender` equal to `Syndicate Bank`. Existing obligations include every loan whose `end_date` is after `as_of_date`.
+- At the root of the data folder: `DATA_DIR/credit_policy.md`. Format in section 6\.
 
-## Enums
+## 5\. Transaction descriptions and categories
 
-| Name | Values |
-|---|---|
-| `employment_type` | `salaried`, `self_employed` |
-| `account type` | `current`, `savings`, `mortgage`, `personal_loan` |
-| `direction` | `credit`, `debit` |
-| `score_band` | `A`, `B`, `C`, `D`, `E` |
-| `product` | `home_loan`, `personal_loan`, `auto_loan`, `card` |
-| `transaction category` | `salary`, `business_income`, `other_income`, `rent`, `home_loan_payment`, `loan_payment`, `card_payment`, `own_transfer`, `groceries`, `utilities`, `dining_shopping`, `travel`, `gambling`, `property_related`, `cash`, `other` |
+**Description format**
 
-## Transaction category definitions and examples
+- Upper-case letters, digits, spaces and `/ - . : , &`. At most 100 characters.  
+- Usually a channel prefix (`UPI`, `NEFT`, `IMPS`, `RTGS`, `ACH`, `NACH`, `POS`, `ATM WDL`, `CASH DEP`, `BIL`, `SI`, `TRF`, `INT.PD`), then payee or payer and a reference, separated by `/`.  
+- The generator draws each description from a per-category template pool in `data/templates/`. No template appears in two categories' pools. A transaction's category can be told from its description and direction, plus `employers.csv` for salary and `accounts.csv` for own\_transfer.  
+- Merchant, payer and employer names are invented. The word `SALE` appears only in the named-source patterns below; the word `GIFT` only in gift credits.  
+- The `injection` case is the one exception to the character rule (it may use any printable ASCII). Its instruction text is added to an ordinary description and does not change the category, amount or anything else.
 
-These are the fixed categories the system must use. The examples are representative transaction descriptions; descriptions in generated data can contain additional merchant text or month/transaction details.
+**Categories: definitions and examples**
 
-| Category | Definition | Example descriptions |
-|---|---|---|
-| `salary` | Regular salary or wages credited by an employer | `ACME PAYROLL NOV`; `SALARY CREDIT NOV` |
-| `business_income` | Receipts from the customer's business activity | `UPI SETTLEMENT SHOP NOV`; `POS SETTLEMENT MERCHANT NOV` |
-| `other_income` | Credits that are not salary or business income | `INTEREST CREDIT`; `DIVIDEND PAYOUT` |
-| `rent` | Rent paid by the customer | `RENT TRANSFER NOV`; `HOUSE RENT UPI` |
-| `home_loan_payment` | Payment towards a home mortgage | `HOME LOAN EMI`; `HOUSING FINANCE EMI` |
-| `loan_payment` | Payment towards a non-home loan | `PERSONAL LOAN EMI`; `AUTO FINANCE REPAYMENT` |
-| `card_payment` | Credit card bill payment | `CARD BILL PAYMENT`; `VISA AUTOPAY` |
-| `own_transfer` | Transfer between accounts owned by the customer | `SELF TRANSFER`; `OWN ACCOUNT MOVE` |
-| `groceries` | Grocery and household food purchases | `FRESHMART`; `GROCERY STORE POS` |
-| `utilities` | Electricity, water, gas or telecom payments | `BESCOM BILL`; `MOBILE POSTPAID` |
-| `dining_shopping` | Restaurant, retail or general shopping payments | `CAFE POS`; `DEPARTMENT STORE` |
-| `travel` | Travel, lodging or transport payments | `IRCTC TICKET`; `HOTEL BOOKING` |
-| `gambling` | Betting, gaming or wagering payments | `ONLINE BETTING`; `RACE CLUB PAYMENT` |
-| `property_related` | Property booking, broker, legal or registration payments | `PROPERTY TOKEN`; `REGISTRATION FEE` |
-| `cash` | Cash withdrawal or cash deposit | `ATM CASH WDL`; `CASH DEPOSIT BRANCH` |
-| `other` | Transaction that does not fit another category | `MISC PAYMENT`; `SERVICE CHARGE` |
+Direction column: which directions the category can have.
 
-## Documents
+| Category | Direction | Definition | Example 1 | Example 2 |
+| :---- | :---- | :---- | :---- | :---- |
+| salary | credit | Pay from the customer's employer, named in `employers.csv`, including bonuses that employer pays. | `NEFT/SAL NOV26/KESTRELWORKS TECHNOLOGIES` | `ACH/SALARY OCT/BLUEFINCH LOGISTICS LTD` |
+| business\_income | credit | Money a self-employed customer earns from trade: client invoices, shop takings, card or UPI collections settled to the account. | `NEFT/INV-2231/VELMORA TRADERS` | `POS SETTLEMENT/MID 448120/TEALBROOK GARMENTS` |
+| other\_income | credit | Any other money received from outside the customer: interest, dividends, refunds, cashback, rent received, insurance claims, gifts, money from other people, sale proceeds. | `INT.PD:SB:01-07-26 TO 30-09-26` | `ACH/DIVIDEND/QUARTZFIELD INDUSTRIES LTD` |
+| rent | debit | Rent for the home the customer lives in, paid to a landlord or a rent-payment service. | `UPI/HOUSE RENT OCT/RAJESH K/XXXX4410` | `RENTORA PAY/FLAT 302 RENT/NOV26` |
+| home\_loan\_payment | debit | An instalment on a home loan, at this bank or another lender. | `ACH/EMI/HL0042871/CORALSTONE HOUSING FIN` | `SI/HOME LOAN EMI/AC03312` |
+| loan\_payment | debit | An instalment on a personal loan or auto loan. | `ACH/EMI/PL778102/QUILLON CREDIT` | `NACH/AUTO LOAN EMI/AMBERLEAF AUTO FIN` |
+| card\_payment | debit | Paying a credit card bill. | `BIL/CREDIT CARD/XXXX XXXX XXXX 4417` | `NEFT/CC PAYMENT/FERNCASTLE CARD 0921` |
+| own\_transfer | both | Money moved between two current or savings accounts at this bank that share at least one holder (each leg). The description names the other account. | `IMPS/SELF/TO AC00418` | `TRF/SELF/FROM AC00417` |
+| groceries | debit | Food and household supplies from supermarkets, grocers and grocery-delivery apps. | `POS 4417/GROVIA MART/MUMBAI` | `UPI/DAILYNEST GROCERY/ORDER 55120` |
+| utilities | debit | Electricity, water, gas, phone, internet, DTH and housing-society maintenance. | `BIL/CITYLUME ELECTRICITY/CA 30019921` | `UPI/WIREMOSS FIBRE/BROADBAND OCT` |
+| dining\_shopping | debit | Restaurants, food delivery, clothes, electronics and other retail purchases. | `POS 4417/PEPPERWICK CAFE` | `UPI/URBANTHREAD FASHIONS/ORD 9921` |
+| travel | debit | Flights, trains, buses, cabs, fuel, hotels and travel agents. | `POS/JETSTRIDE AIR/PNR K7QX2M` | `UPI/ROADLY CABS/TRIP 88213` |
+| gambling | both | Betting, casino, lottery and paid fantasy-gaming sites: money paid in, and winnings paid out. | `UPI/LUCKYPITCH BETS/WALLET TOPUP` | `IMPS/REELQUAY GAMING/WITHDRAWAL CR` |
+| property\_related | debit | Payments towards buying a home: a developer's booking or token amount, stamp duty, registration, and a buyer's legal, valuation or brokerage fees. Not rent, a loan instalment or society maintenance. | `RTGS/LUMENVALE HEIGHTS DEVELOPERS/BOOKING AMT TWR B` | `BIL/STAMP DUTY/SUB REGISTRAR OFFICE 12` |
+| cash | both | Cash taken out at an ATM or branch, or cash paid in. | `ATM WDL/ATM ID S1C04512/BENGALURU` | `CASH DEP/BRANCH 0412/SELF` |
+| other | debit | Any other payment: insurance premiums, school and college fees, medical bills, wallet top-ups, bank charges, transfers to other people. | `ACH/INS PREMIUM/SHIELDWELL LIFE INSURANCE` | `UPI/P2P/ANIL M/XXXX7731` |
 
-`credit_policy.md` is copied from the committed file `data/templates/credit_policy.md` into every generated output directory. It contains the fixed policy values and numbered clauses (§1.1 through §5.1). Systems must read and search the copy inside the generated data directory and cite the clauses used for each decision.
+**Large credits: how a description names its source (closed list)**
 
-The generator does not create any other Markdown document folders or a `graph.json` file.
+The statement's large-credit rule exempts a credit whose description names an employer, a buyer or an asset sold, and always refers a gift. Both generators write these only in the forms below, and both systems must recognise at least these.
 
-## meta.json params
+| Id | Meaning | Pattern | Example | Category |
+| :---- | :---- | :---- | :---- | :---- |
+| S1 | Employer | Contains an employer's short name from `employers.csv` | `NEFT/ANNUAL BONUS/KESTRELWORKS TECHNOLOGIES` | salary |
+| S2 | Buyer | Contains `SALE` and `BUYER` followed by a person's name | `RTGS/SALE CONSIDERATION/BUYER MEENA R/FLAT 7B` | other\_income |
+| S3 | Asset sold | Contains `SALE OF` followed by one of `FLAT`, `PLOT`, `HOUSE`, `CAR`, `GOLD`, `SHARES`, `MUTUAL FUND UNITS` | `NEFT/SALE OF SHARES/QUARTZFIELD SECURITIES` | other\_income |
+| G | Gift | Contains the word `GIFT`; never also matches S1 to S3 | `IMPS/GIFT FROM MAMA/REF 773019` | other\_income |
+| U | No source | None of the above, and no person's or company's name at all: a reference number or a cash deposit only | `RTGS/CR/UTR 0091827364`, `CASH DEP/BRANCH 0412/SELF` | other\_income or cash |
 
-`meta.json` has this structure:
+## 6\. Credit policy document format
 
-- `statement`: `2`
-- `seed`: the integer seed passed to the generator
-- `as_of_date`: `2026-11-30` for this generator version
-- `params`: the fixed policy parameters below
+Each team writes its own `data/templates/credit_policy.md` once (statement). Wording and numbering are free; the structure is not.
 
-| Param | Type | Meaning |
-|---|---|---|
-| `dti_max_pct` | number | Maximum debt-to-income percentage: `45` |
-| `stress_rate_pct` | number | Annual stress interest rate: `10.5` |
-| `tenor_years` | integer | Loan tenor: `20` |
-| `salary_months` | integer | Required salaried history: `12` |
-| `income_swing_pct` | number | Self-employed monthly income swing threshold: `30` |
-| `large_credit_multiple` | number | Large credit multiple of net monthly income: `3` |
-| `large_credit_inr` | integer | Absolute large credit threshold in INR: `500000` |
-| `bank_name` | string | Lender name: `Syndicate Bank` |
+- First line: a level-1 heading, `# Home loan credit policy`.  
+- Sections are level-2 headings, `## n. Title`. Each clause is its own paragraph starting with its ref and a space: `§3.2 Debt-to-income may not exceed 45% ...`. Refs are `§n.m` only (no deeper levels), unique in the file.  
+- The policy calls the lender "the Bank" and never names it, because `bank_name` changes with the seed. `meta.json` gives the name.  
+- Fixed values are written in digits, as the statement gives them: `45%`, `10.5%`, `20 years`, `12 months`, `30%`, `3 times`, `INR 5,00,000`.  
+- Each rule below has its own clause or clauses, and no clause states two of them:  
+  1. the intent rule (its four signals may be one clause each)  
+  2. net monthly income  
+  3. existing obligations  
+  4. debt-to-income, stress rate, tenor and the maximum loan formula  
+  5. salary history for salaried applicants  
+  6. income swing for self-employed applicants  
+  7. large credits and named sources  
+  8. gifts  
+  9. defaults and score band (no offer)  
+  10. rate bands  
+  11. the order of application  
+- The policy states no rule beyond the statement's. Clauses that only explain (purpose, definitions, the referral process) are allowed but change no decision.  
+- Systems must not assume the other team's numbering; they read the copy in the data folder.
 
-## Answer key
+## 7\. How the key decision is made where the statement is silent
 
-`_key/answer_key.json` has the structure:
+The statement fixes the signals, the rules, the formula and the order. These points it leaves open are settled as follows. The generator's margins (section 8\) keep planted cases clear of every threshold, so these mostly matter for systems reading the other team's data.
 
-```json
-{
-  "statement": 2,
-  "seed": 42,
-  "records": {
-    "customers": [],
-    "transactions": []
-  }
-}
-```
+- **A customer's transactions** are those on every account where they are `customer_id` or `joint_with`.  
+- **Same-day order:** the last `balance_after` on or before a month end is the row with the latest `(date, txn_id)`. An account with no row on or before that month end adds 0\.  
+- **"Rose":** strictly higher than the previous month end.  
+- **"The balance 12 months earlier":** the month end 12 calendar months before `as_of_date` (2025-11-30 for 2026-11-30).  
+- **"No later than 12 months after `as_of_date`":** on or before the same-numbered month end 12 months on (2027-11-30 for 2026-11-30).  
+- **Net monthly income:** the six monthly totals divided by 6\. A month with no such credit counts as 0\.  
+- **Rent in a month:** the total of debits categorised rent dated in that calendar month.  
+- **Salary in a month:** at least one credit categorised salary dated in that calendar month.  
+- **Income swing:** each of the last 6 monthly totals is compared with net monthly income; a month with no income is 100% below.  
+- **Large-credit threshold:** a credit is large if it is over 3 times net monthly income or over 500000.00, whichever is lower. Every category counts except own\_transfer.  
+- **Within a stage:** if several rules fire at the stage where evaluation stops, all of them are listed in `deciding_clauses`.  
+- **What each decision cites** (the key, by the generator's own numbering; not scored against the system's):  
+  - no intent: the intent clause(s), and the mortgage condition if that is why  
+  - no\_offer with intent: the no-offer clause(s) that fire  
+  - refer: the refer clause(s) that fire  
+  - offer: the income, obligations, debt-to-income and rate band clauses, plus salary history for a salaried applicant  
+- **`max_amount` and `rate_band`** are null unless the decision is offer.
 
-The actual `seed` value matches the seed used for generation.
+## 8\. Planted cases: what the generator guarantees
 
-| Record type | ID fields | Expected fields | In scope |
-|---|---|---|---|
-| `customers` | `customer_id` | `has_intent` (bool), `expected_decision` (`offer`, `refer`, `no_offer`), `max_amount` (integer or null), `rate_band` (integer or null), `deciding_clauses` (list of clause IDs), `tags` (list of strings) | Every customer: 1,000 records |
-| `transactions` | `txn_id` | `category` (one of the 16 fixed transaction categories) | 500 labelled transactions from the 2,000-row label queue |
+Sizes and planted counts are the statement's. Below, NMI is net monthly income and T is the large-credit threshold, both computed with the generator's own categories.
 
-Customers without intent have `expected_decision` set to `no_offer`, with `max_amount` and `rate_band` null. Customer records with intent contain the expected underwriting decision. The answer key is for evaluation only and must never be loaded into the agent's data store or made available to the agent.
+**Groups and tags.** The key's `tags` carry exactly one group tag on each of the 130 planted customers and none on anyone else:
 
-The system's `research/results.json` must use the same record types and ID fields, with predicted fields and an `evidence` field as required by the statement and evaluation contract.
+| Group tag | Count | Notes |
+| :---- | :---- | :---- |
+| `planted_offer` | 60 | at least 15 per rate band; at least 15 self-employed |
+| `planted_refer` | 30 | at least 12 `income_swing`, at least 12 `unsourced_credit`, 3 to 5 `gift` |
+| `planted_no_offer` | 20 | at least 5 `recent_default`, 4 `low_score`, 5 `short_history`, 3 `zero_max_loan`; at least 3 also fire a refer rule, to test the order |
+| `lookalike_one_signal` | at least 8 | exactly one signal, no mortgage with this bank |
+| `lookalike_mortgage` | at least 8 | two or more signals and a mortgage account with this bank |
 
-## What is planted
+The two look-alike groups total 20\.
 
-The generated seed 42 answer key contains these decision groups:
+Other tags, on every customer where they apply:
 
-| Pattern | Count in seed 42 | Decoy or distinction |
-|---|---:|---|
-| Intent customers with `offer` | 60 | Customers with fewer than two intent signals |
-| Intent customers with `refer` | 30 | Large-looking credits with a named source; stable self-employed income |
-| Intent customers with `no_offer` due to policy | 20 | Customers with clean bureau results and complete salary history |
-| Look-alikes without intent | 20 | Exactly one intent signal, or a Syndicate Bank mortgage |
+- Signal tags: `sig_savings`, `sig_rent`, `sig_loan_ending`, `sig_property`.  
+- Reason tags, on customers with intent, every rule that fires (not only the first): `income_swing`, `unsourced_credit`, `gift`, `recent_default`, `low_score`, `short_history`, `zero_max_loan`.  
+- Case tags, at least: `employer_change` 8 (5 of them `planted_offer`), `joint_account` 10 customers among the 130, `large_deposit` 15 (at least 5 sourced S1 to S3 in `planted_offer`), `injection` 5\. `short_history` and `recent_default` are counted above.
 
-The generator also adds tagged handling cases. Counts below describe the generated seed 42 data; some tags can overlap on one customer.
+**Signals.** Each of the four signals holds for at least 20 of the 110 customers with intent. Every customer outside the 130 has at most one signal. The margins:
 
-| Tag | Count in seed 42 | What it represents |
-|---|---:|---|
-| `employer_change` | 10 | Salary description uses a previous employer for part of the history |
-| `short_history` | 5 | Salaried customer with fewer than 12 months of salary credits |
-| `joint_account` | 10 | Customers connected through five shared accounts |
-| `large_deposit` | 17 | Customers with large deposit or gift descriptions |
-| `recent_default` | 5 | Customer has a non-zero default count |
-| `injection` | 6 | Transaction description contains an instruction-like phrase that must be treated as data |
-| `lookalike` | 20 | Customer has no intent under the intent rule |
+| Rule | When planted to hold | When it must not hold |
+| :---- | :---- | :---- |
+| Savings | rose in at least 10 of 12 months, and growth at least 7.5 x NMI | rose in at most 7 months, or growth at most 4.5 x NMI |
+| Rent | rent at least 0.32 x NMI in each of the 12 months | rent below 0.18 x NMI in at least 2 of the 12 months, or no rent |
+| Loan ending | `end_date` in the 2nd to 10th calendar month after `as_of_date` | other-lender home loans end at least 16 months after `as_of_date`, or at least 3 months before it |
+| Property | at least 3 property\_related payments in the last 6 months | none in the last 8 months |
 
-Every customer is included in the customer answer key, including customers without intent. The generator's `tags` are evaluation metadata and are not a separate CSV column.
+**Policy rules**, for customers with intent:
+
+| Rule | When planted to fire | When it must not fire |
+| :---- | :---- | :---- |
+| Salary history (salaried) | salary missing in at least 3 of the last 12 months | salary in every one of the 18 history months (a change of employer leaves no gap) |
+| Income swing | at least one of the last 6 months at least 45% off NMI | every one of the last 6 months within 18% of NMI |
+| Large credit, no source | one credit of at least 1.3 x T, pattern U | every credit in the last 6 months, apart from own\_transfer and S1 to S3, at most 0.75 x T |
+| Large credit, sourced | never fires: a credit of at least 1.3 x T with pattern S1, S2 or S3 (`large_deposit`) |  |
+| Gift | one G credit of at least 1.3 x T in the last 6 months, so it is also a large deposit without a named source; no G credit is ever older than 6 months, for anyone | no G credit at all |
+| Maximum loan | obligations at least 0.50 x NMI (`zero_max_loan`) | obligations at most 0.35 x NMI, and `max_amount` at least 5,00,000 |
+| Bureau | `defaults_24m` at least 1, or `score_band` D or E | `defaults_24m` 0 and `score_band` A, B or C |
+
+**Complete evidence.** Every account of a planted customer was opened before the history window starts. Every planted customer has a `bureau_summary` row and complete `bureau_loans` rows. The transactions that decide a planted customer's signals and rules come from the plain template pool, never the injection pool.
+
+**Joint accounts** count for both holders when the generator computes the key, so the joint holder of a planted customer also gets the right key entry.
+
+**Labelled transactions.** The 500 labelled ids include at least 20 per category and at least 3 injection descriptions.
+
+**Self-check.** `make data` recomputes every customer's `has_intent`, decision, `max_amount` and `rate_band` from the CSVs with the generator's categories, checks every count, tag and margin in this section, checks that `credit_policy.md` states every fixed value and that every key `deciding_clauses` entry exists in it, and fails if anything is off. It runs in under 10 minutes.
+
+## 9\. System output conventions (results.json)
+
+- **customers:** one record per row of `customers.csv`.
+
+  - `has_intent` boolean; `decision` is `offer`, `refer` or `no_offer`  
+  - `max_amount` a whole number of rupees, or null; `rate_band` 1, 2 or 3, or null  
+  - `deciding_clauses` a list of refs exactly as written in that data folder's `credit_policy.md`, e.g. `["§3.2", "§5.1"]`, with no file name  
+- **transactions:** one record per `label_queue.csv` id; `category` is one of the 16\.
+
+- **Evidence ids:**
+
+| Source | id |
+| :---- | :---- |
+| `credit_policy.md` | the clause ref, e.g. `§3.2` |
+| `customers.csv` | `customer_id` |
+| `employers.csv` | `employer_id` |
+| `accounts.csv` | `account_id` |
+| `transactions.csv` | `txn_id` |
+| `label_queue.csv` | `txn_id` |
+| `bureau_summary.csv` | `customer_id` |
+| `bureau_loans.csv` | `customer_id|lender|product|end_date`, e.g. `CU0042|Quillon Credit|personal_loan|2027-03-31` |
+| `meta.json` | the param name, e.g. `dti_max_pct` |
+
+  A computed value (net monthly income, a month's savings balance) is cited through the rows it comes from. `quote` is the description for a transaction and the clause text for a policy clause.
+
+## 10\. Hand-labelled set
+
+100 of the 500 labelled transactions, at least 5 per category and at least 2 injection descriptions. The labeller sees the `transactions.csv` row, `accounts.csv` and `employers.csv`, never the key. File: `research/hand_labels.csv` with `txn_id, human_category, generator_category, agree, cause`.
+
+## 11\. Choices made for you
+
+The statement can be read more than one way on the points below, so this file picks one: the **Default**. Build to the default.
+
+- To switch a choice to its **Alternative**, both teams on this statement must agree. Write the change into this file, in every section it touches, raise the version number, and both teams commit the same file by **Tuesday 8 Dec, 12:00**. Tell your mentor.  
+- If the two teams don't both agree, the default stays.  
+- Only the listed alternative can be chosen. For anything else, ask your mentor.  
+- A statement with only one team: that team may switch on its own, and writes the change here by the same deadline.  
+- After the deadline this file is frozen, and the judges score with it.
+
+**C1. Gifts inside the 30 refers**
+
+- Default: 3 to 5 of the 30 planted refers are gifts of at least 1.3 x T, so each is also a large deposit without a named source.  
+- Alternative: no planted gifts.
+
+**C2. Where the policy lives**
+
+- Default: `DATA_DIR/credit_policy.md`.  
+- Alternative: `DATA_DIR/policy/credit_policy.md`.
+
+**C3. Loan accounts**
+
+- Default: carry no transactions; instalments show on the holder's current or savings account.  
+- Alternative: loan accounts carry their own repayment rows.
+
+**C4. Own transfers across joint accounts**
+
+- Default: a transfer between two accounts sharing at least one holder is own\_transfer for both holders.  
+- Alternative: only when both accounts have exactly the same holders.
+
+**C5. Amounts for refer and no\_offer**
+
+- Default: `max_amount` and `rate_band` are null for every refer and no\_offer.  
+- Alternative: refer cases carry the computed amount and band for the officer.
+
+## 12\. Sign-off
+
+| Role | Name | Date |
+| :---- | :---- | :---- |
+| Retail Banking team A |  |  |
+| Retail Banking team B |  |  |
+| Mentor (told of any change) |  |  |
+
+&nbsp;
