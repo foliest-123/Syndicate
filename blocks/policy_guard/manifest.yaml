@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+{
+  "name": "policy_guard",
+  "version": "0.1.0",
+  "description": "STUB: Independently validate decisions and block unsafe offers.",
+  "use_when": [
+    "Independently validate decisions and block unsafe offers."
+  ],
+  "not_for": [
+    "Production use until the implementation and block-specific checks are complete."
+  ],
+  "inputs": [
+    {
+      "name": "decisions",
+      "type": "list[DecisionRecord]"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "decisions",
+      "type": "list[DecisionRecord]"
+    }
+  ],
+  "data_needed": [
+    "kpi.customer",
+    "clean.transactions",
+    "raw.accounts",
+    "raw.bureau_summary",
+    "raw.bureau_loans",
+    "supplied credit_policy.md",
+    "store metadata"
+  ],
+  "writes": [],
+  "needs_approval": false,
+  "settings": {},
+  "use_case_types": [
+    "decision_intelligence"
+  ]
+}

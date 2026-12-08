@@ -1,34 +1,67 @@
-# Your use case: a chain of blocks. Copy the shape of examples/sample_reviews/usecase.yaml.
-name: my_use_case
-statement: 0                     # your problem statement number
-description: One sentence on the question your use case answers.
+# Syndicate: pre-underwriting agent for home loan offers (statement 2).
+name: syndicate
+statement: 2
+description: Find existing deposit customers who are about to want a home loan, pre-underwrite them under the credit policy, and put offers in front of a credit officer.
 
 # Paths are relative to the repo root. --data-dir on the command line overrides data_dir.
 blocks_dir: blocks
 data_dir: data/out
-graph: null                      # e.g. "{data_dir}/graph.json" or graph/graph.json
+# graph.json is not a required data file, so it may be missing from the other team's data.
+# The build_graph step makes the graph from the CSVs instead.
+graph: null
 outbox: outbox
 
-steps: []
+steps:
+  # Stub scaffold: each unfinished block raises NotImplementedError.
+  - id: validate
+    block: validate_data
 
-# What goes into results.json (make eval): record type -> a list output of a step.
-# Record types and id fields are the ones in your statement's answer key.
-results: {}
-#  cases: $decide.cases          # each item: id fields + predicted fields + evidence
-# Each step is a block or an approval:
-#
-#  - id: orders                  # a name for this step's output
-#    block: read_orders          # the folder name under blocks/
-#    settings: {limit: 1000}     # optional; overrides the manifest defaults
-#
-#  - id: late
-#    block: find_late_orders
-#    inputs: {orders: $orders.orders}   # $<step id>.<output field>
-#
-#  - id: ok_to_send
-#    type: approval              # pauses and asks (or --approve auto)
-#    message: Send the escalation emails?
-#
-#  - id: send
-#    block: draft_escalations
-#    inputs: {late: $late.orders}
+  # 1. Raw tables become clean.transactions (one category per transaction).
+  - id: categorise
+    block: categorise_transactions
+    settings: {mode: hybrid, confidence_threshold: 0.8}
+
+  # 2. One row per customer in kpi.customer (income, obligations, savings, rent, flags).
+  - id: kpis
+    block: compute_kpis
+
+  # 3. Intent: at least 2 signals and no mortgage with this bank (joint accounts included).
+  - id: intent
+    block: detect_intent
+
+  # 4. Customers, accounts, employers, loans and joint holders as a graph, built from the CSVs.
+  - id: graph
+    block: build_graph
+
+  # 5. Decision per customer in the policy order: no_offer, then refer, then offer.
+  - id: underwrite
+    block: pre_underwrite
+    inputs: {intent: $intent.records, graph: $graph.graph}
+
+  # 6. Independent re-check; preserve proven no_offer before referral conditions.
+  - id: guard
+    block: policy_guard
+    inputs: {decisions: $underwrite.decisions}
+
+  # 7. Offers batched for the credit officer; explanation packs for referred cases.
+  - id: batch
+    block: approval_gate
+    inputs: {decisions: $guard.decisions}
+
+  # 8. Nothing reaches the outbox without this approval.
+  - id: officer_ok
+    type: approval
+    message: Approve the batch of home loan offers for sending (dry run)?
+
+  # 9. Approved offers only; written to outbox/offer_<customer_id>.json.
+  - id: send
+    block: send_offer
+    # TODO: wire verified officer approval to exact terms/version before sending.
+    # Batch records remain approved=false; the stub must not infer approval.
+    inputs: {offers: $batch.offers}
+
+# results.json (make eval) is the result before approval:
+# customers = every customer; transactions = the label-queue categories.
+results:
+  customers: $guard.decisions
+  transactions: $categorise.label_categories

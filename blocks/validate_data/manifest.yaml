@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+{
+  "name": "validate_data",
+  "version": "0.1.0",
+  "description": "STUB: Validate required banking data and policy metadata before inference.",
+  "use_when": [
+    "Validate required banking data and policy metadata before inference."
+  ],
+  "not_for": [
+    "Production use until the implementation and block-specific checks are complete."
+  ],
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "valid",
+      "type": "bool"
+    },
+    {
+      "name": "issues",
+      "type": "list[str]"
+    }
+  ],
+  "data_needed": [
+    "raw.customers",
+    "raw.employers",
+    "raw.accounts",
+    "raw.transactions",
+    "raw.label_queue",
+    "raw.bureau_summary",
+    "raw.bureau_loans",
+    "store metadata and supplied credit_policy.md"
+  ],
+  "writes": [],
+  "needs_approval": false,
+  "settings": {},
+  "use_case_types": [
+    "decision_intelligence"
+  ]
+}

@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+{
+  "name": "build_graph",
+  "version": "0.1.0",
+  "description": "STUB: Build a runtime relationship graph from binding raw tables.",
+  "use_when": [
+    "Build a runtime relationship graph from binding raw tables."
+  ],
+  "not_for": [
+    "Production use until the implementation and block-specific checks are complete."
+  ],
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "graph",
+      "type": "GraphFile"
+    }
+  ],
+  "data_needed": [
+    "raw.customers",
+    "raw.accounts",
+    "raw.employers",
+    "raw.bureau_loans"
+  ],
+  "writes": [],
+  "needs_approval": false,
+  "settings": {},
+  "use_case_types": [
+    "decision_intelligence"
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "nodes": [
+    {
+      "id": "customer:C0001",
+      "type": "customer",
+      "props": {
+        "customer_id": "C0001",
+        "employment_type": "salaried"
+      }
+    },
+    {
+      "id": "customer:C0002",
+      "type": "customer",
+      "props": {
+        "customer_id": "C0002",
+        "employment_type": "self_employed"
+      }
+    },
+    {
+      "id": "account:A0001",
+      "type": "account",
+      "props": {
+        "account_id": "A0001",
+        "type": "savings",
+        "opened_on": "2022-04-01"
+      }
+    },
+    {
+      "id": "account:A0002",
+      "type": "account",
+      "props": {
+        "account_id": "A0002",
+        "type": "current",
+        "opened_on": "2022-04-01"
+      }
+    },
+    {
+      "id": "account:A0003",
+      "type": "account",
+      "props": {
+        "account_id": "A0003",
+        "type": "mortgage",
+        "opened_on": "2023-06-15"
+      }
+    },
+    {
+      "id": "employer:E001",
+      "type": "employer",
+      "props": {
+        "employer_id": "E001",
+        "name": "Example Technology Services",
+        "sector": "information_technology"
+      }
+    },
+    {
+      "id": "loan:C0001:0",
+      "type": "loan",
+      "props": {
+        "product": "home_loan",
+        "monthly_payment": 18000,
+        "end_date": "2027-06-30"
+      }
+    },
+    {
+      "id": "loan:C0002:0",
+      "type": "loan",
+      "props": {
+        "product": "home_loan",
+        "monthly_payment": 24000,
+        "end_date": "2038-06-30"
+      }
+    },
+    {
+      "id": "lender:Example External Bank",
+      "type": "lender",
+      "props": {
+        "name": "Example External Bank"
+      }
+    },
+    {
+      "id": "lender:Syndicate Bank",
+      "type": "lender",
+      "props": {
+        "name": "Syndicate Bank"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "customer:C0001",
+      "target": "account:A0001",
+      "type": "holds",
+      "props": {
+        "role": "primary"
+      }
+    },
+    {
+      "source": "customer:C0002",
+      "target": "account:A0001",
+      "type": "holds",
+      "props": {
+        "role": "joint"
+      }
+    },
+    {
+      "source": "customer:C0001",
+      "target": "account:A0002",
+      "type": "holds",
+      "props": {
+        "role": "primary"
+      }
+    },
+    {
+      "source": "customer:C0002",
+      "target": "account:A0003",
+      "type": "holds",
+      "props": {
+        "role": "primary"
+      }
+    },
+    {
+      "source": "customer:C0001",
+      "target": "employer:E001",
+      "type": "employed_by",
+      "props": {}
+    },
+    {
+      "source": "customer:C0001",
+      "target": "loan:C0001:0",
+      "type": "has_loan",
+      "props": {}
+    },
+    {
+      "source": "loan:C0001:0",
+      "target": "lender:Example External Bank",
+      "type": "lent_by",
+      "props": {}
+    },
+    {
+      "source": "customer:C0002",
+      "target": "loan:C0002:0",
+      "type": "has_loan",
+      "props": {}
+    },
+    {
+      "source": "loan:C0002:0",
+      "target": "lender:Syndicate Bank",
+      "type": "lent_by",
+      "props": {}
+    }
+  ]
+}

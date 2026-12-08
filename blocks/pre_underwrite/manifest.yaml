@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+{
+  "name": "pre_underwrite",
+  "version": "0.1.0",
+  "description": "STUB: Pre-underwrite intent customers using exact policy and bounded evidence-gathering tools.",
+  "use_when": [
+    "Pre-underwrite intent customers using exact policy and bounded evidence-gathering tools."
+  ],
+  "not_for": [
+    "Production use until the implementation and block-specific checks are complete."
+  ],
+  "inputs": [
+    {
+      "name": "intent",
+      "type": "list[IntentRecord]"
+    },
+    {
+      "name": "graph",
+      "type": "GraphFile"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "decisions",
+      "type": "list[DecisionRecord]"
+    }
+  ],
+  "data_needed": [
+    "kpi.customer",
+    "clean.transactions",
+    "raw.bureau_summary",
+    "raw.bureau_loans",
+    "supplied credit_policy.md",
+    "graph input and store metadata"
+  ],
+  "writes": [],
+  "needs_approval": false,
+  "settings": {
+    "agent_max_cases": {
+      "default": 20,
+      "description": "Development default; tune from measurements, not a policy override."
+    },
+    "agent_max_steps": {
+      "default": 8,
+      "description": "Development default; tune from measurements, not a policy override."
+    },
+    "agent_max_cost_usd": {
+      "default": 2.0,
+      "description": "Development default; tune from measurements, not a policy override."
+    }
+  },
+  "use_case_types": [
+    "decision_intelligence"
+  ]
+}
