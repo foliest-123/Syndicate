@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+{
+  "name": "detect_intent",
+  "version": "0.1.0",
+  "description": "STUB: Apply the four binding intent signals and the bank-mortgage exclusion.",
+  "use_when": [
+    "Apply the four binding intent signals and the bank-mortgage exclusion."
+  ],
+  "not_for": [
+    "Production use until the implementation and block-specific checks are complete."
+  ],
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "records",
+      "type": "list[IntentRecord]"
+    }
+  ],
+  "data_needed": [
+    "kpi.customer",
+    "clean.transactions",
+    "raw.accounts",
+    "raw.bureau_loans",
+    "store metadata"
+  ],
+  "writes": [],
+  "needs_approval": false,
+  "settings": {},
+  "use_case_types": [
+    "decision_intelligence"
+  ]
+}

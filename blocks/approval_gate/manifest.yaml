@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+{
+  "name": "approval_gate",
+  "version": "0.1.0",
+  "description": "STUB: Prepare an officer review batch and explanation packs without granting approval.",
+  "use_when": [
+    "Prepare an officer review batch and explanation packs without granting approval."
+  ],
+  "not_for": [
+    "Production use until the implementation and block-specific checks are complete."
+  ],
+  "inputs": [
+    {
+      "name": "decisions",
+      "type": "list[DecisionRecord]"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "offers",
+      "type": "list[OfferRecord]"
+    },
+    {
+      "name": "explanation_packs",
+      "type": "list[ExplanationPack]"
+    }
+  ],
+  "data_needed": [
+    "kpi.customer",
+    "clean.transactions",
+    "guarded decision inputs"
+  ],
+  "writes": [],
+  "needs_approval": false,
+  "settings": {},
+  "use_case_types": [
+    "decision_intelligence"
+  ]
+}

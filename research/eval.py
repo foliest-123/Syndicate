@@ -41,7 +41,10 @@ SCORECARD = ROOT / "research" / "scorecard.md"
 # Id fields per record type: the ones your statement page names under "Answer key"
 # (for example {"deductions": ["deduction_id"]}). Records are paired on these, the
 # same way the judges' scorer pairs them. A record type missing here is not scored.
-ID_FIELDS: dict[str, list[str]] = {}
+ID_FIELDS: dict[str, list[str]] = {
+    "customers": ["customer_id"],
+    "transactions": ["txn_id"],
+}
 
 
 def main() -> None:

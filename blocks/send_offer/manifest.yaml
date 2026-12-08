@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+{
+  "name": "send_offer",
+  "version": "0.1.0",
+  "description": "STUB: Plan or write only unchanged explicitly approved home-loan offers.",
+  "use_when": [
+    "Plan or write only unchanged explicitly approved home-loan offers."
+  ],
+  "not_for": [
+    "Production use until the implementation and block-specific checks are complete."
+  ],
+  "inputs": [
+    {
+      "name": "offers",
+      "type": "list[OfferRecord]"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "planned_customer_ids",
+      "type": "list[str]"
+    },
+    {
+      "name": "written_customer_ids",
+      "type": "list[str]"
+    },
+    {
+      "name": "skipped_customer_ids",
+      "type": "list[str]"
+    }
+  ],
+  "data_needed": [
+    "approved offer inputs and verified officer approval context"
+  ],
+  "writes": [
+    "outbox/offer_<customer_id>.json"
+  ],
+  "needs_approval": true,
+  "settings": {},
+  "use_case_types": [
+    "decision_intelligence"
+  ]
+}

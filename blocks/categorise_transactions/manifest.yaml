@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+{
+  "name": "categorise_transactions",
+  "version": "0.1.0",
+  "description": "STUB: Categorise every transaction; return one category for every label-queue ID.",
+  "use_when": [
+    "Categorise every transaction; return one category for every label-queue ID."
+  ],
+  "not_for": [
+    "Production use until the implementation and block-specific checks are complete."
+  ],
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "label_categories",
+      "type": "list[LabelCategory]"
+    }
+  ],
+  "data_needed": [
+    "raw.transactions",
+    "raw.accounts",
+    "raw.customers",
+    "raw.employers",
+    "raw.label_queue"
+  ],
+  "writes": [
+    "clean.transactions"
+  ],
+  "needs_approval": false,
+  "settings": {
+    "mode": {
+      "default": "hybrid",
+      "description": "Development default; tune from measurements, not a policy override."
+    },
+    "confidence_threshold": {
+      "default": 0.8,
+      "description": "Development default; tune from measurements, not a policy override."
+    },
+    "batch_size": {
+      "default": 50,
+      "description": "Development default; tune from measurements, not a policy override."
+    }
+  },
+  "use_case_types": [
+    "decision_intelligence"
+  ]
+}
