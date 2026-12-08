@@ -1,39 +1,56 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
-{
-  "name": "policy_guard",
-  "version": "0.1.0",
-  "description": "STUB: Independently validate decisions and block unsafe offers.",
-  "use_when": [
-    "Independently validate decisions and block unsafe offers."
-  ],
-  "not_for": [
-    "Production use until the implementation and block-specific checks are complete."
-  ],
-  "inputs": [
-    {
-      "name": "decisions",
-      "type": "list[DecisionRecord]"
-    }
-  ],
-  "outputs": [
-    {
-      "name": "decisions",
-      "type": "list[DecisionRecord]"
-    }
-  ],
-  "data_needed": [
-    "kpi.customer",
-    "clean.transactions",
-    "raw.accounts",
-    "raw.bureau_summary",
-    "raw.bureau_loans",
-    "supplied credit_policy.md",
-    "store metadata"
-  ],
-  "writes": [],
-  "needs_approval": false,
-  "settings": {},
-  "use_case_types": [
-    "decision_intelligence"
-  ]
-}
+name: policy_guard
+version: 0.2.0
+description: >
+  Independent safety check on credit decisions before they reach an approver.
+  Recomputes every policy fact from the raw tables and the transaction
+  categories (intent signals, bank mortgage, net monthly income, obligations,
+  maximum loan under the DTI limit, bureau, salary history, income swing, large
+  unsourced credits and gifts), then only ever moves a decision down:
+  offer -> refer -> no_offer. Also checks coverage (one record per customer)
+  and that every cited clause exists in the data folder's credit policy.
+use_when:
+  - Decisions from an underwriting step (rules or an agent) must be re-checked against the credit policy before an officer sees them.
+  - You need a guarantee that no offer breaks a policy rule, even when the step that made it was wrong.
+  - Cited policy clauses must exist in the policy document shipped with the data.
+not_for:
+  - Making offers. It never upgrades a decision, so it cannot replace the underwriting step.
+  - Categorising transactions. It reads the categories from clean.transactions.
+  - Policies whose rules differ from home-loan pre-underwriting (DTI, salary history, swing, large credits, gifts, bureau).
+inputs:
+  - name: decisions
+    type: list[DecisionRecord]
+    description: One record per customer (customer_id, has_intent, decision, max_amount, rate_band, deciding_clauses, evidence).
+outputs:
+  - name: decisions
+    type: list[DecisionRecord]
+    description: One record per customer in customers.csv, after the guard. results.json "customers".
+  - name: changes
+    type: list[GuardChange]
+    description: Every decision the guard changed, added or dropped, with reasons.
+  - name: policy_checked
+    type: bool
+    description: False when no credit policy was readable, so cited clauses could not be verified.
+  - name: summary
+    type: str
+data_needed:
+  - raw.customers
+  - raw.accounts
+  - raw.employers
+  - raw.transactions
+  - raw.bureau_summary
+  - raw.bureau_loans
+  - "clean.transactions (txn_id, category); without it offers become refer"
+  - "meta.json: as_of_date and params (dti_max_pct, stress_rate_pct, tenor_years, salary_months, income_swing_pct, large_credit_multiple, large_credit_inr, bank_name)"
+  - "credit policy: documents in <policy_folder>/*.md, or clean.policy_clauses (clause_id, text)"
+writes: []
+needs_approval: false
+settings:
+  amount_tolerance_pct:
+    default: 0.5
+    description: An offer whose max_amount differs from the guard's own maximum loan by more than this percentage becomes refer.
+  policy_folder:
+    default: policy
+    description: Document folder in the data dir that holds the credit policy (read with ctx.store.documents).
+use_case_types:
+  - decision_intelligence

@@ -1,37 +1,48 @@
 # policy_guard
 
-Status: **stub, not implemented**. Owner: M2, independent of underwriting.
+Status: **implemented**. Owner: Ajay. Independent of `pre_underwrite` (imports none of it).
 
-Independently validate decisions and block unsafe offers.
+Re-checks every decision against the credit policy from the raw data, and only ever
+moves a decision down: `offer -> refer -> no_offer`. Its output is `results.json`
+`customers`.
 
-## Inputs
+## Inputs and outputs
 
-- `decisions: list[DecisionRecord]`
+- In: `decisions: list[DecisionRecord]` (the shape in `pre_underwrite`).
+- Out: `decisions` (one per row of `customers.csv`), `changes` (what moved and why),
+  `policy_checked`, `summary`.
 
-## Outputs
+## What it reads, and what happens when something is missing
 
-- `decisions: list[DecisionRecord]`
+| Needs | If missing |
+|---|---|
+| `raw.customers`, `raw.accounts`, `raw.employers`, `raw.transactions`, `raw.bureau_summary`, `raw.bureau_loans` | run fails (bad data folder) |
+| `clean.transactions` with `txn_id, category` (from `categorise_transactions`) | income, salary, rent, property and credit rules can't be checked: every offer becomes `refer`; proven no-offers (default, score D/E, bank mortgage) still apply |
+| `meta.json` `as_of_date` and the 8 `params` | every offer becomes `refer` |
+| credit policy: `documents:<policy_folder>` (default `policy/`) or a `clean.policy_clauses` table (`clause_id, text`) | `policy_checked=false`; cited clauses are kept as given and not verified |
 
-## Reads and writes
+**Known gap:** the data folder has `credit_policy.md` at the root, which
+`contract/store.py` does not load, so today `policy_checked` is false. Waiting on the
+mentor (starter fix, or SCHEMA C2: `DATA_DIR/policy/credit_policy.md`). When it lands,
+set `policy_folder` or have a block write `clean.policy_clauses`; no code change.
 
-Reads: `kpi.customer`, `clean.transactions`, `raw.accounts`, `raw.bureau_summary`, `raw.bureau_loans`, `supplied credit_policy.md`, `store metadata`.
+## Rules it applies (statement wording, thresholds from `meta.json`)
 
-Writes: none.
+1. **No intent** (fewer than 2 signals, or a mortgage at the Bank, joint included) → `no_offer`.
+2. **No offer:** `defaults_24m > 0`, score D/E, a salaried customer missing salary in any of the last 12 months, max loan ≤ 0.
+3. **Refer:** self-employed month **more than** 30% off NMI (exactly 30% is not), a credit over min(3×NMI, 5,00,000) without a named source (S1–S3 in SCHEMA §5), any `GIFT` credit, in the last 6 months.
+4. **Offer terms:** rate band must match the score band; `max_amount` within `amount_tolerance_pct` (0.5%) of the guard's own maximum loan. Otherwise `refer`.
+5. A fact it can't verify turns an offer into `refer`. Never upgrades.
 
-## Implementation checklist
+Also: one record per customer (missing ones added, never as an offer; unknown ids
+dropped; duplicates keep the more cautious one), clause refs cleaned to `§n.m` and
+checked against the policy, `max_amount`/`rate_band` null unless `offer`.
 
-- [ ] Independently recheck intent, bureau facts, salary coverage, DTI, maximum amount and referral rules.
-- [ ] Validate all customer IDs, clause IDs and evidence references.
-- [ ] Correct proven rejection conditions to no_offer and unresolved/referral conditions to refer; never upgrade to offer.
-- [ ] Do not import or reuse the underwriting decision implementation.
+Clauses for a changed decision are found by keywords in whichever policy the data
+folder holds (each team numbers its own), e.g. the bureau rule is the clause with
+"default" and "D or E".
 
-## Done when
+## Checked
 
-- [ ] Unsafe and no-intent offers are blocked; proven no_offer remains no_offer.
-- [ ] Every customer decision has valid non-empty clauses and traceable evidence.
-
-## Development rules
-
-Use the provided context APIs. Do not import another block. Keep local record shapes aligned with `docs/INTERFACES.md`. Replace the test placeholder with small fixtures covering normal, boundary, invalid-input and failure paths. Model checks use FakeModel. No tests or pipeline runs were performed when creating this scaffold.
-
-`run()` intentionally raises `NotImplementedError`; it does not return empty or fabricated successful results. Manifest ports match the draft models, but business behaviour and integration remain to be implemented.
+- `test_block.py`: 28 behaviour tests on hand-built customers, with a policy numbered differently from ours.
+- On `make data` seed 42, with the true categories and every customer sent in as an offer, the guard matched the answer key for 1000/1000 customers (130/130 planted) and kept 0 wrong offers, in about 0.25 s.
