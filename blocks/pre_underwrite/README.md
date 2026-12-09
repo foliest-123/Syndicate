@@ -1,40 +1,30 @@
 # pre_underwrite
 
-Status: **stub, not implemented**. Owner: M3 (proposed user role).
+Status: **implemented**. Owner: Vijay (built on the integration branch; please review and own).
 
-Pre-underwrite intent customers using exact policy and bounded evidence-gathering tools.
+A decision for every customer, in the policy's order, citing the policy in the data folder.
 
-## Inputs
+## How it decides
 
-- `intent: list[IntentRecord]`
-- `graph: GraphFile`
+1. **Rules** (from `kpi.customer` and `meta.json` params) decide every customer:
+   no intent → `no_offer`; bureau default or score D/E, a salaried month without salary, or a
+   maximum loan ≤ 0 → `no_offer`; a self-employed month **more than** 30% off NMI, an unsourced
+   large credit, or a gift → `refer`; otherwise `offer` with `floor((0.45 × NMI − obligations) /
+   EMI factor)` at 10.5% over 240 months, and band A→1, B→2, C→3. Every rule that fires at the
+   stopping stage is cited. A missing bureau row is referred, never guessed.
+2. **Citations**: each rule's clause is found with `policy_search.py` (hybrid search, chosen by
+   measurement in `research/techniques.md`), so the other team's numbering works.
+3. **Agent, only for unclear cases**: instruction-like text in a description, a swing or credit
+   within 20% of its threshold, or a joint account. Capped by `agent_max_cases`, `agent_max_steps`
+   and `agent_max_cost_usd`. Tools: `get_kpis`, `get_transactions`, `graph_neighbors`,
+   `search_policy`, `calc_max_loan`, behind `ToolGuard` (a permission hook that keeps every call on
+   the case's own customer and graph neighbourhood). It answers `confirm` or `refer` with clauses
+   and txn ids; a self-check rejects clauses not in the policy and txns not the customer's. It can
+   never produce an offer. On a cap, budget or model error the rules' decision stands and the
+   reason goes into `reviews`.
 
-## Outputs
+## Checked
 
-- `decisions: list[DecisionRecord]`
-
-## Reads and writes
-
-Reads: `kpi.customer`, `clean.transactions`, `raw.bureau_summary`, `raw.bureau_loans`, `supplied credit_policy.md`, `graph input and store metadata`.
-
-Writes: none.
-
-## Implementation checklist
-
-- [ ] Read policy values from the supplied policy/metadata; calculate floored maximum principal at 10.5 percent over 20 years and 45 percent DTI.
-- [ ] Enforce no_offer first, then refer, then offer. A proven rejection keeps precedence over agent uncertainty.
-- [ ] Use bounded tools for KPIs, transactions, Graph(input.graph), policy search and calculations.
-- [ ] Inspect unsourced large credits and gifts of any size; refer incomplete evidence. Confirm gift/own-transfer interpretation consistently with policy/reference.
-- [ ] Emit every customer including no-intent no_offer with null amount/rate and an existing intent clause.
-- [ ] Validate and repair structured output; self-check references; model failures cannot upgrade a case to offer.
-
-## Done when
-
-- [ ] All paths have existing policy citations and source evidence.
-- [ ] Agent caps, failures and repairs are logged; no city or injection changes eligibility.
-
-## Development rules
-
-Use the provided context APIs. Do not import another block. Keep local record shapes aligned with `docs/INTERFACES.md`. Replace the test placeholder with small fixtures covering normal, boundary, invalid-input and failure paths. Model checks use FakeModel. No tests or pipeline runs were performed when creating this scaffold.
-
-`run()` intentionally raises `NotImplementedError`; it does not return empty or fabricated successful results. Manifest ports match the draft models, but business behaviour and integration remain to be implemented.
+`test_block.py`: 25 tests on a policy numbered differently from ours (rules, order, boundaries,
+citations, agent confirm/refer/self-check, permission hook, model error, step and case caps).
+On seeds 42, 7 and 2026 the full use case matches the key for 130/130 planted customers.

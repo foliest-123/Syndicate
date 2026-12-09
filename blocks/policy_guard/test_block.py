@@ -88,7 +88,9 @@ class World:
         )
         if policy:
             (tmp_path / "policy").mkdir(exist_ok=True)
-            (tmp_path / "policy" / "credit_policy.md").write_text(POLICY)
+            (tmp_path / "policy" / "credit_policy.md").write_text(
+                POLICY, encoding="utf-8"
+            )
         store = Store()
         store.load_dir(tmp_path)
         rows = self._rows()

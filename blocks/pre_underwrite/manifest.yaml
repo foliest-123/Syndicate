@@ -1,55 +1,71 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
-{
-  "name": "pre_underwrite",
-  "version": "0.1.0",
-  "description": "STUB: Pre-underwrite intent customers using exact policy and bounded evidence-gathering tools.",
-  "use_when": [
-    "Pre-underwrite intent customers using exact policy and bounded evidence-gathering tools."
-  ],
-  "not_for": [
-    "Production use until the implementation and block-specific checks are complete."
-  ],
-  "inputs": [
-    {
-      "name": "intent",
-      "type": "list[IntentRecord]"
-    },
-    {
-      "name": "graph",
-      "type": "GraphFile"
-    }
-  ],
-  "outputs": [
-    {
-      "name": "decisions",
-      "type": "list[DecisionRecord]"
-    }
-  ],
-  "data_needed": [
-    "kpi.customer",
-    "clean.transactions",
-    "raw.bureau_summary",
-    "raw.bureau_loans",
-    "supplied credit_policy.md",
-    "graph input and store metadata"
-  ],
-  "writes": [],
-  "needs_approval": false,
-  "settings": {
-    "agent_max_cases": {
-      "default": 20,
-      "description": "Development default; tune from measurements, not a policy override."
-    },
-    "agent_max_steps": {
-      "default": 8,
-      "description": "Development default; tune from measurements, not a policy override."
-    },
-    "agent_max_cost_usd": {
-      "default": 2.0,
-      "description": "Development default; tune from measurements, not a policy override."
-    }
-  },
-  "use_case_types": [
-    "decision_intelligence"
-  ]
-}
+name: pre_underwrite
+version: 0.2.0
+description: >
+  Decides every customer in a credit policy's order: no intent -> no_offer;
+  bureau, salary history or a zero maximum loan -> no_offer; income swing, an
+  unsourced large credit or a gift -> refer; otherwise an offer with the maximum
+  loan under the DTI limit at the stress rate, and the rate band. Every rule
+  applied is cited by searching the policy document in the data folder, so it
+  works with any clause numbering. An agent reviews only unclear cases (an
+  instruction-like description, a value near a threshold, a joint account),
+  capped per run, with tools for KPIs, transactions, the knowledge graph,
+  policy search and the loan calculator behind a permission hook. The agent
+  can confirm or refer; it never turns a case into an offer.
+use_when:
+  - Pre-approving a loan for existing customers from cash-flow KPIs, with each decision citing policy clauses.
+  - Exact rules should settle clear cases and an agent only the unclear ones, with a per-run cap and a rules fallback.
+not_for:
+  - Computing KPIs or intent; it reads kpi.customer and the intent records.
+  - Approving or sending offers; put a guard and an approval step after it.
+  - Policies with different rules or thresholds than the home-loan pre-underwriting policy (thresholds come from meta.json params).
+inputs:
+  - name: intent
+    type: list[IntentRecord]
+    description: One per customer (customer_id, has_intent, signals_fired, evidence).
+  - name: graph
+    type: GraphFile
+    description: Knowledge graph of customers, accounts, employers and loans, used by the agent.
+outputs:
+  - name: decisions
+    type: list[DecisionRecord]
+    description: One per customer (customer_id, has_intent, decision, max_amount, rate_band, deciding_clauses, evidence).
+  - name: reviews
+    type: list[AgentReview]
+    description: Each agent review, with why it was flagged, how it stopped and any blocked tool calls.
+  - name: summary
+    type: str
+data_needed:
+  - "kpi.customer (from compute_kpis)"
+  - "clean.transactions and clean.account_holders (agent tools and review flags)"
+  - "meta.json params: dti_max_pct, stress_rate_pct, tenor_years, salary_months, income_swing_pct, large_credit_multiple, large_credit_inr, bank_name"
+  - "credit policy: documents:<policy_folder>/<policy_file>.md, or clean.policy_clauses (clause_id, text)"
+writes: []
+needs_approval: false
+settings:
+  agent_max_cases:
+    default: 20
+    description: Most unclear cases the agent reviews per run; the rest keep the rules' decision (logged as case_cap).
+  agent_max_steps:
+    default: 8
+    description: Agent step cap per case.
+  agent_max_cost_usd:
+    default: 2.0
+    description: Agent spend cap per run.
+  policy_folder:
+    default: root
+    description: Document folder holding the credit policy (the runner exposes DATA_DIR/*.md as "root").
+  policy_file:
+    default: credit_policy
+    description: Document id (file name without .md) of the credit policy.
+  search_mode:
+    default: hybrid
+    description: Policy search method (lexical, hybrid, hybrid_rerank). hybrid measured best; see research/techniques.md.
+  review_margin_pct:
+    default: 20.0
+    description: A swing or credit within this percentage of its threshold counts as unclear.
+  tool_guard:
+    default: true
+    description: Permission hook keeping the agent's tool calls on its own case.
+use_case_types:
+  - decision_intelligence

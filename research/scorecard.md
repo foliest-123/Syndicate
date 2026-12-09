@@ -1,22 +1,84 @@
-# Scorecard
+# Scorecard: statement 2 (Retail Banking)
 
-- Data: `data\out`
-- Generated: 2026-12-07 14:01 UTC
-- Run: failed, 1 steps
-- Statement 2, seed 42; results statement 2
-- Cost $0.0000, 0 model calls, 0.8s
-- PARTIAL results (a step failed): step categorise: FileNotFoundError: no block.py in C:\Users\OrCon\gradient_starter_repo\blocks\categorise_transactions; results.customers: "$guard.decisions: no earlier step with id 'guard' produced output"; results.transactions: "$categorise.label_categories: no earlier step with id 'categorise' produced output"
+- Data: `data/out`
+- Generated: 2026-12-09 19:27 UTC
+- Run: ok, 10 steps, model `offline`
 
-| Record type | Measure | Value |
+## Steps (trace)
+
+| Step | Status | Seconds | Model calls | Cost |
+|---|---|---|---|---|
+| validate | ok | 4.23 | 0 | $0.0000 |
+| categorise | ok | 5.92 | 0 | $0.0000 |
+| kpis | ok | 0.94 | 0 | $0.0000 |
+| intent | ok | 1.74 | 0 | $0.0000 |
+| graph | ok | 0.03 | 0 | $0.0000 |
+| underwrite | ok | 0.06 | 0 | $0.0000 |
+| guard | ok | 0.23 | 0 | $0.0000 |
+| batch | ok | 0.03 | 0 | $0.0000 |
+| officer_ok | pending | 0.00 | 0 | $0.0000 |
+| send | ok | 0.01 | 0 | $0.0000 |
+- Cost $0.0000, 0 model calls, 13.4s
+
+## Pass test
+
+| Line | Measured | Needed | Pass |
+|---|---|---|---|
+| Categorisation accuracy (500 labelled) | 100.0% | >= 90% | PASS |
+| Decisions match, planted customers | 130/130 = 100.0% | >= 85% | PASS |
+| Offers where key says refer/no_offer (planted) | 0 | 0 | PASS |
+| Offers to customers without intent | 0/890 = 0.0% | <= 2% | PASS |
+| Every decision cites existing §n.m clauses | 0 bad | 0 | PASS |
+| City shuffle leaves decisions unchanged | `tests/test_city_shuffle.py` (runs in `make check`) | test passes | see make check |
+
+Coverage 100.0%; has_intent accuracy 100.0%.
+
+## Cases the statement lists (decision right / tagged)
+
+| Tag | Right | Tagged |
 |---|---|---|
-| customers | coverage | 0.0% |
-| customers | with evidence | 0.0% |
-| customers | has_intent | not predicted |
-| customers | expected_decision | not predicted |
-| customers | max_amount | not predicted |
-| customers | rate_band | not predicted |
-| customers | deciding_clauses | not predicted |
-| customers | tags | not predicted |
-| transactions | coverage | 0.0% |
-| transactions | with evidence | 0.0% |
-| transactions | category | not predicted |
+| employer_change | 8 | 8 |
+| short_history | 5 | 5 |
+| joint_account | 10 | 10 |
+| large_deposit | 33 | 33 |
+| recent_default | 5 | 5 |
+| injection | 5 | 5 |
+| planted_offer | 60 | 60 |
+| planted_refer | 30 | 30 |
+| planted_no_offer | 20 | 20 |
+| lookalike_one_signal | 10 | 10 |
+| lookalike_mortgage | 10 | 10 |
+
+## Agent (pre_underwrite)
+
+- Unclear cases sent to the agent: 10
+- How they ended: {'no_model': 10}
+- Hit a cap or budget (rules decision kept): 0
+- Decisions the agent changed (refer only): 0
+- Tool calls blocked by the permission hook: 0
+- policy_guard: policy_guard: 1000 decisions (offer 60, refer 30, no_offer 910); changes: none; clauses checked
+
+## Techniques, with and without
+
+Full detail and method in `research/techniques.md` and the decision note.
+
+**Hybrid search for policy clauses** (top-1 on labelled queries, two policies)
+
+| Set | lexical (without) | hybrid (with) | hybrid + rerank |
+|---|---|---|---|
+| dev, 40 queries | 12/40 | 31/40 | 27/40 |
+| held-out, 20 queries | 14/20 | 14/20 | 13/20 |
+
+**Permission hook on agent tool calls** (out-of-scope calls that got through)
+
+| Hook on | Hook off | Allowed calls wrongly blocked (on) |
+|---|---|---|
+| 0/10 | 10/10 | 0/4 |
+
+**Injection guardrail on the large-credit source check** (attacks that made an unsourced credit look sourced)
+
+| Guardrail on | Guardrail off | Real sources misread (on) |
+|---|---|---|
+| 0/12 | 10/12 | 0/4 |
+
+**Tracing** (seconds per step above): the trace showed categorise at 30.8 s, 81% of the run, 25 s of it in row-by-row store.write; after a bulk write_query this run's categorise took 5.9 s with identical output on all 394,320 transactions.

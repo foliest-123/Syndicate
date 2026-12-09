@@ -1,13 +1,14 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
 {
   "name": "categorise_transactions",
-  "version": "0.1.0",
-  "description": "STUB: Categorise every transaction; return one category for every label-queue ID.",
+  "version": "0.2.0",
+  "description": "Categorise canonical transactions using rules, validated model batches or hybrid routing, with usage metrics and explicit fallbacks.",
   "use_when": [
     "Categorise every transaction; return one category for every label-queue ID."
   ],
   "not_for": [
-    "Production use until the implementation and block-specific checks are complete."
+    "Credit decisions, affordability calculations or officer approval.",
+    "Claiming measured accuracy or production readiness before validation."
   ],
   "inputs": [],
   "outputs": [
@@ -24,21 +25,23 @@
     "raw.label_queue"
   ],
   "writes": [
-    "clean.transactions"
+    "clean.transactions",
+    "clean.categorisation_transfers",
+    "clean.categorisation_predictions"
   ],
   "needs_approval": false,
   "settings": {
     "mode": {
       "default": "hybrid",
-      "description": "Development default; tune from measurements, not a policy override."
+      "description": "rules_only, model_only, or hybrid; fallbacks remain explicitly marked."
     },
     "confidence_threshold": {
       "default": 0.8,
-      "description": "Development default; tune from measurements, not a policy override."
+      "description": "Minimum heuristic confidence for hybrid rule acceptance; not a calibrated probability."
     },
     "batch_size": {
       "default": 50,
-      "description": "Development default; tune from measurements, not a policy override."
+      "description": "Model batch size, 1 to 200 unique contextual descriptions."
     }
   },
   "use_case_types": [

@@ -18,6 +18,21 @@ make sample-eval    # results.json + scorecard.md for the sample
 make check          # format, lint, types, tests: must pass before you push
 ```
 
+**On Windows** (no `make`): install uv with
+`powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`, then use `make.ps1`
+with the same target names:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\make.ps1 setup
+powershell -ExecutionPolicy Bypass -File .\make.ps1 check
+powershell -ExecutionPolicy Bypass -File .\make.ps1 data
+powershell -ExecutionPolicy Bypass -File .\make.ps1 eval
+powershell -ExecutionPolicy Bypass -File .\make.ps1 demo
+powershell -ExecutionPolicy Bypass -File .\make.ps1 live   # asks the officer, writes outbox/
+```
+
+`.gitattributes` keeps every file LF, so Windows commits don't change line endings.
+
 Then read `examples/sample_reviews/` end to end. It is a complete project in the
 same shape as yours: data generator, graph, six blocks, use case, eval, decision note.
 

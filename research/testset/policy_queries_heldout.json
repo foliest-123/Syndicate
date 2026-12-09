@@ -1,0 +1,29 @@
+{
+  "about": "Held-out queries for policy clause search, written after the glossary was fixed and never used to tune it. Measured once.",
+  "policies": {
+    "ours": "data/templates/credit_policy.md",
+    "other": "research/testset/other_policy.md"
+  },
+  "queries": [
+    {"policy": "ours", "q": "two signals needed for intent", "gold": "§1.1"},
+    {"policy": "ours", "q": "existing mortgage customer", "gold": "§1.2"},
+    {"policy": "ours", "q": "six month income average", "gold": "§2.1"},
+    {"policy": "ours", "q": "monthly loan payments still running", "gold": "§2.2"},
+    {"policy": "ours", "q": "maximum loan formula", "gold": "§3.1"},
+    {"policy": "ours", "q": "salary every month for a year", "gold": "§3.2"},
+    {"policy": "ours", "q": "self-employed income volatility", "gold": "§3.3"},
+    {"policy": "ours", "q": "credit larger than five lakh", "gold": "§3.4"},
+    {"policy": "ours", "q": "gift from a relative", "gold": "§3.5"},
+    {"policy": "ours", "q": "score band D", "gold": "§4.1"},
+    {"policy": "other", "q": "two signals needed for intent", "gold": "§2.1"},
+    {"policy": "other", "q": "existing mortgage customer", "gold": "§2.2"},
+    {"policy": "other", "q": "six month income average", "gold": "§3.1"},
+    {"policy": "other", "q": "monthly loan payments still running", "gold": "§3.2"},
+    {"policy": "other", "q": "maximum loan formula", "gold": "§5.1"},
+    {"policy": "other", "q": "salary every month for a year", "gold": "§4.2"},
+    {"policy": "other", "q": "self-employed income volatility", "gold": "§6.1"},
+    {"policy": "other", "q": "credit larger than five lakh", "gold": "§6.2"},
+    {"policy": "other", "q": "gift from a relative", "gold": "§6.3"},
+    {"policy": "other", "q": "score band D", "gold": "§4.1"}
+  ]
+}
