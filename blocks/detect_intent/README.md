@@ -1,12 +1,12 @@
 # detect_intent
 
-Status: **stub, not implemented**. Owner: P1.
+Status: **implemented**. Owner: Anusha (P1; Anusha backup).
 
 Apply the four binding intent signals and the bank-mortgage exclusion.
 
 ## Inputs
 
-No pipeline payload. Read the declared raw/clean/KPI tables through `ctx.store`.
+No pipeline payload. Read `kpi.customer`, `clean.transactions`, `raw.accounts`, `raw.bureau_loans` and `ctx.store.meta` through `ctx.store`.
 
 ## Outputs
 
@@ -14,24 +14,18 @@ No pipeline payload. Read the declared raw/clean/KPI tables through `ctx.store`.
 
 ## Reads and writes
 
-Reads: `kpi.customer`, `clean.transactions`, `raw.accounts`, `raw.bureau_loans`, `store metadata`.
+Reads: `kpi.customer` (with fallback calculation from `clean.transactions` + `raw.customers` if `kpi.customer` is absent), `clean.transactions`, `raw.accounts`, `raw.bureau_loans`, `store metadata`.
 
 Writes: none.
 
 ## Implementation checklist
 
-- [ ] Savings: at least 9 rises and 12-month gain at least 6 times income.
-- [ ] Rent: at least 25 percent of income in each of 12 months.
-- [ ] External home loan ends strictly after as_of_date and within 12 calendar months; property needs two payments in 6 months.
-- [ ] Require two signals and no mortgage account with this bank, including joint holdings.
+- [x] Savings: at least 9 rises in 12 months and 12-month gain at least 6 times NMI (with NMI > 0).
+- [x] Rent: at least 25 percent of NMI in each of the 12 calendar months (with NMI > 0).
+- [x] External home loan ends strictly after `as_of_date` and within 12 calendar months; property needs at least 2 `property_related` debits in the last 6 calendar months.
+- [x] Require at least 2 signals and no mortgage account with this bank, including joint holdings (`joint_with`).
 
 ## Done when
 
-- [ ] Every customer has an intent record with evidence.
-- [ ] One-signal and joint-mortgage look-alikes are excluded without inventing extra eligibility rules.
-
-## Development rules
-
-Use the provided context APIs. Do not import another block. Keep local record shapes aligned with `docs/INTERFACES.md`. Replace the test placeholder with small fixtures covering normal, boundary, invalid-input and failure paths. Model checks use FakeModel. No tests or pipeline runs were performed when creating this scaffold.
-
-`run()` intentionally raises `NotImplementedError`; it does not return empty or fabricated successful results. Manifest ports match the draft models, but business behaviour and integration remain to be implemented.
+- [x] Every customer has an `IntentRecord` with traceable evidence.
+- [x] One-signal and joint-mortgage look-alikes are excluded without inventing extra eligibility rules.
