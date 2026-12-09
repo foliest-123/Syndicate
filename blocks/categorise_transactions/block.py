@@ -14,10 +14,22 @@ class LabelCategory(BaseModel):
 
     txn_id: str
     category: Literal[
-        "salary", "business_income", "other_income", "rent",
-        "home_loan_payment", "loan_payment", "card_payment", "own_transfer",
-        "groceries", "utilities", "dining_shopping", "travel", "gambling",
-        "property_related", "cash", "other",
+        "salary",
+        "business_income",
+        "other_income",
+        "rent",
+        "home_loan_payment",
+        "loan_payment",
+        "card_payment",
+        "own_transfer",
+        "groceries",
+        "utilities",
+        "dining_shopping",
+        "travel",
+        "gambling",
+        "property_related",
+        "cash",
+        "other",
     ]
 
 
@@ -41,7 +53,9 @@ class CategoriseTransactionsSettings(BaseModel):
     batch_size: int = Field(default=50, ge=1)
 
 
-class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransactionsOutput]):
+class CategoriseTransactions(
+    Block[CategoriseTransactionsInput, CategoriseTransactionsOutput]
+):
     name = "categorise_transactions"
     input_model = CategoriseTransactionsInput
     output_model = CategoriseTransactionsOutput
@@ -51,4 +65,6 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
         self, inputs: CategoriseTransactionsInput, ctx: BlockContext
     ) -> BlockResult[CategoriseTransactionsOutput]:
         # TODO: implement the responsibilities and completion checklist in README.md.
-        raise NotImplementedError("categorise_transactions is a stub; implement before use")
+        raise NotImplementedError(
+            "categorise_transactions is a stub; implement before use"
+        )

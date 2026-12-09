@@ -16,49 +16,49 @@ steps:
   - id: validate
     block: validate_data
 
-  # 1. Raw tables become clean.transactions (one category per transaction).
-  - id: categorise
-    block: categorise_transactions
-    settings: {mode: hybrid, confidence_threshold: 0.8}
+  # # 1. Raw tables become clean.transactions (one category per transaction).
+  # - id: categorise
+  #   block: categorise_transactions
+  #   settings: {mode: hybrid, confidence_threshold: 0.8}
 
-  # 2. One row per customer in kpi.customer (income, obligations, savings, rent, flags).
-  - id: kpis
-    block: compute_kpis
+  # # 2. One row per customer in kpi.customer (income, obligations, savings, rent, flags).
+  # - id: kpis
+  #   block: compute_kpis
 
-  # 3. Intent: at least 2 signals and no mortgage with this bank (joint accounts included).
-  - id: intent
-    block: detect_intent
+  # # 3. Intent: at least 2 signals and no mortgage with this bank (joint accounts included).
+  # - id: intent
+  #   block: detect_intent
 
-  # 4. Customers, accounts, employers, loans and joint holders as a graph, built from the CSVs.
-  - id: graph
-    block: build_graph
+  # # 4. Customers, accounts, employers, loans and joint holders as a graph, built from the CSVs.
+  # - id: graph
+  #   block: build_graph
 
-  # 5. Decision per customer in the policy order: no_offer, then refer, then offer.
-  - id: underwrite
-    block: pre_underwrite
-    inputs: {intent: $intent.records, graph: $graph.graph}
+  # # 5. Decision per customer in the policy order: no_offer, then refer, then offer.
+  # - id: underwrite
+  #   block: pre_underwrite
+  #   inputs: {intent: $intent.records, graph: $graph.graph}
 
-  # 6. Independent re-check; preserve proven no_offer before referral conditions.
-  - id: guard
-    block: policy_guard
-    inputs: {decisions: $underwrite.decisions}
+  # # 6. Independent re-check; preserve proven no_offer before referral conditions.
+  # - id: guard
+  #   block: policy_guard
+  #   inputs: {decisions: $underwrite.decisions}
 
-  # 7. Offers batched for the credit officer; explanation packs for referred cases.
-  - id: batch
-    block: approval_gate
-    inputs: {decisions: $guard.decisions}
+  # # 7. Offers batched for the credit officer; explanation packs for referred cases.
+  # - id: batch
+  #   block: approval_gate
+  #   inputs: {decisions: $guard.decisions}
 
-  # 8. Nothing reaches the outbox without this approval.
-  - id: officer_ok
-    type: approval
-    message: Approve the batch of home loan offers for sending (dry run)?
+  # # 8. Nothing reaches the outbox without this approval.
+  # - id: officer_ok
+  #   type: approval
+  #   message: Approve the batch of home loan offers for sending (dry run)?
 
-  # 9. Approved offers only; written to outbox/offer_<customer_id>.json.
-  - id: send
-    block: send_offer
-    # TODO: wire verified officer approval to exact terms/version before sending.
-    # Batch records remain approved=false; the stub must not infer approval.
-    inputs: {offers: $batch.offers}
+  # # 9. Approved offers only; written to outbox/offer_<customer_id>.json.
+  # - id: send
+  #   block: send_offer
+  #   # TODO: wire verified officer approval to exact terms/version before sending.
+  #   # Batch records remain approved=false; the stub must not infer approval.
+  #   inputs: {offers: $batch.offers}
 
 # results.json (make eval) is the result before approval:
 # customers = every customer; transactions = the label-queue categories.

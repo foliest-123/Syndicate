@@ -1,37 +1,83 @@
 # validate_data
 
-Status: **stub, not implemented**. Owner: P2.
-
-Validate required banking data and policy metadata before inference.
+Validate the Statement 2 banking tables and metadata before downstream processing.
+This block performs data-quality checks only; it does not infer transaction
+categories or make credit decisions.
 
 ## Inputs
 
-No pipeline payload. Read the declared raw/clean/KPI tables through `ctx.store`.
+No pipeline payload. Read raw tables and metadata through the injected `ctx.store`.
 
 ## Outputs
 
-- `valid: bool`
-- `issues: list[str]`
+- `valid: bool`: false when actual validation issues are found; warnings alone do
+  not make the data invalid.
+- `issues: list[str]`: actionable failures in available data.
+- `warnings: list[str]`: checks unavailable through the supported Store API.
 
 ## Reads and writes
 
-Reads: `raw.customers`, `raw.employers`, `raw.accounts`, `raw.transactions`, `raw.label_queue`, `raw.bureau_summary`, `raw.bureau_loans`, `store metadata and supplied credit_policy.md`.
+Reads the seven required `raw.*` tables and `ctx.store.meta`. The block is
+read-only and makes no model calls.
 
-Writes: none.
+## Checks
 
-## Implementation checklist
+- Required tables and required columns, required values, identifiers, duplicates,
+  enums, numeric values, and dates. `SCHEMA.md` documents no optional columns;
+  unknown columns are retained and ignored. This follows the block request and
+  differs from SCHEMA.md's general no-extra-columns rule.
+- Customer, employer, account, bureau, transaction, and label-queue references.
+- Account ownership coverage, joint holders, account opening dates, and
+  `months_with_bank`.
+- Transaction history window, per-account ID order and balance reconciliation,
+  descriptions, salary consistency, and own-transfer pairs.
+- Bureau summary coverage and bureau-loan keys, references, bank-account matches,
+  joint holders, repayment history, and applicable end-date requirements.
+- Required metadata keys and numeric types, bank pool, and month-end
+  `as_of_date`. A policy parser, clause index, and search helper are covered by
+  unit tests, but the block cannot invoke them on the required root-level policy
+  because Store does not expose it. The block returns an issue and
+  `valid=False` because policy validation is mandatory before inference.
 
-- [ ] Validate required columns, unique identifiers, references, positive amounts and allowed enums.
-- [ ] Validate month-end as_of_date and the fixed policy/meta parameters; report errors explicitly.
-- [ ] Resolve policy loading through the supported store integration; do not assume root documents are available through documents(folder).
+## Limitations
 
-## Done when
+- `Store.documents(folder)` only serves folders registered by `Store.load_dir()`;
+  it does not register or expose Markdown files at the data-directory root. The
+  required root `credit_policy.md` is therefore unavailable to this block.
+- Because the policy is unavailable through Store, runtime metadata comparison
+  and policy indexing/search cannot be completed. The helper functions operate
+  only on text supplied to them; the block does not read policy files directly.
+- The Store has no document search API. The local deterministic clause search
+  helper is not framework-wide search and is not used at runtime without the
+  source policy. Search helper tests use synthetic policy text.
+- The Store reports mapped table names but does not retain original source paths
+  or extensions. Required filenames cannot be independently verified after
+  loading; `Store.load_dir()` maps root CSV and Parquet files by filename stem.
+- Category quotas cannot be counted because raw transactions and the label queue
+  do not contain authoritative category labels, and templates are not loaded into
+  the Store.
+- Two-decimal source formatting cannot be confirmed after numeric CSV inference
+  removes the original text tokens.
+- Employer changes cannot be attributed by date because the schema has no dated
+  employment history.
+- Repayment attribution cannot prove an exact loan match because bureau rows have
+  no loan identifier or start date. The check uses available account, holder,
+  month, product-like description, and payment evidence.
+- Transactions on joint accounts cannot always be assigned to an individual
+  holder; salary and business-income checks account for this ambiguity.
 
-- [ ] Valid fixtures succeed; malformed binding input fails with useful errors.
-- [ ] No business inference, raw-table modification or model calls.
+Warnings do not affect `valid`. The unavailable mandatory root policy is an
+issue, so the block fails closed rather than claiming full validation.
 
-## Development rules
+## Verification
 
-Use the provided context APIs. Do not import another block. Keep local record shapes aligned with `docs/INTERFACES.md`. Replace the test placeholder with small fixtures covering normal, boundary, invalid-input and failure paths. Model checks use FakeModel. No tests or pipeline runs were performed when creating this scaffold.
+The policy parsing, comparison, and local clause-search helpers are tested with
+synthetic policy text; tests cannot provide the real root document through the
+current Store contract. In this workspace, `uv` is not installed/on PATH and WSL
+returns `Wsl/E_ACCESSDENIED`; therefore pytest, Ruff, and mypy were not executed.
+`make` is also unavailable. `git diff --check` passed with Git line-ending
+conversion warnings.
 
-`run()` intentionally raises `NotImplementedError`; it does not return empty or fabricated successful results. Manifest ports match the draft models, but business behaviour and integration remain to be implemented.
+The current runner records a block step as `ok` and continues regardless of a
+returned `valid=False`. Enforcing a pipeline stop requires a runner change, which
+is outside this block's permitted file boundary.

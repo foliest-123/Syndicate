@@ -2,7 +2,7 @@
 
 - Data: `examples/sample_reviews/data/out` (statement 0, seed 42, 1525 reviews, 60 products)
 - Scored: `research/results.json` against `_key/answer_key.json` with `contract/scoring.py`
-- Generated: 2026-12-04 17:27 UTC
+- Generated: 2026-12-08 12:45 UTC
 - Note: no model configured (MODEL_PROVIDER unset): ran offline
 
 | Measure | results.json |
@@ -18,5 +18,5 @@
 | Problems backed by a quote | 100.0% |
 | Model calls | 0 |
 | Cost (USD) | 0.0000 |
-| Runtime (s) | 0.07 |
+| Runtime (s) | 1.27 |
 | Result | PASS |
