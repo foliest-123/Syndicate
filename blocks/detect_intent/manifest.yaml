@@ -2,18 +2,21 @@
 {
   "name": "detect_intent",
   "version": "0.1.0",
-  "description": "STUB: Apply the four binding intent signals and the bank-mortgage exclusion.",
+  "description": "Detect existing customers with home-loan intent using the four binding signals (savings, rent, external home loan ending, property-related debits) and the bank-mortgage exclusion.",
   "use_when": [
-    "Apply the four binding intent signals and the bank-mortgage exclusion."
+    "Identify deposit customers showing at least two home-loan intent signals and holding no mortgage account (sole or joint) with this bank.",
+    "Produce IntentRecord outputs with traceable evidence from kpi.customer, clean.transactions, raw.accounts and raw.bureau_loans."
   ],
   "not_for": [
-    "Production use until the implementation and block-specific checks are complete."
+    "Underwriting loan affordability, DTI, rate bands, defaults or policy-clause citations.",
+    "Categorising raw transaction descriptions or computing upstream KPIs when compute_kpis owns KPI storage."
   ],
   "inputs": [],
   "outputs": [
     {
       "name": "records",
-      "type": "list[IntentRecord]"
+      "type": "list[IntentRecord]",
+      "description": "One IntentRecord per customer with has_intent, signals_fired and traceable evidence."
     }
   ],
   "data_needed": [
