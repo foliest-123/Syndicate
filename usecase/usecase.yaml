@@ -46,7 +46,7 @@ steps:
   # 7. Offers batched for the credit officer; explanation packs for referred cases.
   - id: batch
     block: approval_gate
-    inputs: {decisions: $guard.decisions}
+    inputs: {decisions: $guard.decisions, graph: $graph.graph}
 
   # 8. Nothing reaches the outbox without this approval.
   - id: officer_ok

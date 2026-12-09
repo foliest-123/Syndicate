@@ -1,39 +1,58 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
-{
-  "name": "approval_gate",
-  "version": "0.1.0",
-  "description": "STUB: Prepare an officer review batch and explanation packs without granting approval.",
-  "use_when": [
-    "Prepare an officer review batch and explanation packs without granting approval."
-  ],
-  "not_for": [
-    "Production use until the implementation and block-specific checks are complete."
-  ],
-  "inputs": [
-    {
-      "name": "decisions",
-      "type": "list[DecisionRecord]"
-    }
-  ],
-  "outputs": [
-    {
-      "name": "offers",
-      "type": "list[OfferRecord]"
-    },
-    {
-      "name": "explanation_packs",
-      "type": "list[ExplanationPack]"
-    }
-  ],
-  "data_needed": [
-    "kpi.customer",
-    "clean.transactions",
-    "guarded decision inputs"
-  ],
-  "writes": [],
-  "needs_approval": false,
-  "settings": {},
-  "use_case_types": [
-    "decision_intelligence"
-  ]
-}
+name: approval_gate
+version: 0.2.0
+description: >
+  Prepares what a human approver reviews, without approving anything. Turns
+  checked decisions into an offer batch (each offer stamped with a
+  decision_version: a hash of its exact terms, approved=false) and one
+  explanation pack per referral (reason, clause text, flagged transactions,
+  KPIs, graph context, open issues). Put a runner approval step right after it;
+  the sending step must re-hash the terms and refuse any offer whose version
+  changed.
+use_when:
+  - A Decision Intelligence use case needs a person to approve offers in a batch before anything is written.
+  - Referred cases need a readable pack so a reviewer can decide without opening the raw data.
+  - Approval must be bound to exact terms, so a re-run that changes an amount needs a fresh approval.
+not_for:
+  - Granting approval. It only prepares the batch; the runner's approval step asks the person.
+  - Checking decisions against policy. Run a guard step (such as policy_guard) before it.
+  - Sending anything. It writes nothing.
+inputs:
+  - name: decisions
+    type: list[DecisionRecord]
+    description: Checked decisions, one per customer (offer, refer or no_offer).
+  - name: graph
+    type: GraphFile | None
+    description: Optional knowledge graph; adds accounts, joint holders, employer and loans to referral packs.
+outputs:
+  - name: offers
+    type: list[OfferRecord]
+    description: Offers with a positive amount and a rate band, approved=false, with decision_version.
+  - name: explanation_packs
+    type: list[ExplanationPack]
+    description: One per referred customer.
+  - name: excluded_customer_ids
+    type: list[str]
+    description: Offers left out of the batch (no positive amount or rate band, or a duplicate record).
+  - name: summary
+    type: str
+    description: The batch as the officer sees it before the approval step.
+data_needed:
+  - "decisions from a guard step"
+  - "credit policy (optional): documents in <policy_folder>/*.md, or clean.policy_clauses (clause_id, text)"
+  - "<kpi_table> (optional): one row per customer_id"
+  - "graph (optional): customer nodes with a customer_id property"
+writes: []
+needs_approval: false
+settings:
+  policy_folder:
+    default: policy
+    description: Document folder in the data dir that holds the credit policy, for clause text in packs.
+  kpi_table:
+    default: kpi.customer
+    description: KPI table shown in referral packs (clean.* or kpi.*, keyed by customer_id). Missing is fine.
+  show_rows:
+    default: 20
+    description: Offers and referrals listed in the summary the officer reads.
+use_case_types:
+  - decision_intelligence
