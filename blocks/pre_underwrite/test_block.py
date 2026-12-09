@@ -117,7 +117,7 @@ def store_with(
 ) -> Store:
     if policy is not None:
         (tmp_path / "root").mkdir(exist_ok=True)
-        (tmp_path / "root" / "credit_policy.md").write_text(policy)
+        (tmp_path / "root" / "credit_policy.md").write_text(policy, encoding="utf-8")
     store = Store()
     store.load_dir(tmp_path)
     store.meta = {

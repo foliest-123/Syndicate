@@ -57,7 +57,7 @@ def test_live_run_writes_one_file_per_approved_offer(tmp_path: Path) -> None:
     )
     assert out.written_customer_ids == ["CU0001", "CU0002"]
     assert out.planned_customer_ids == [] and out.skipped == []
-    letter = json.loads((folder / "offer_CU0001.json").read_text())
+    letter = json.loads((folder / "offer_CU0001.json").read_text(encoding="utf-8"))
     assert letter["max_amount_inr"] == 3004865 and letter["rate_band"] == 1
     assert letter["lender"] == "Vellora Bank" and letter["tenor_years"] == 20
     assert letter["decision_version"] == offer("CU0001")["decision_version"]
