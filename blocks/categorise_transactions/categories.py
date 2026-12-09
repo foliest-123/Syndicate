@@ -5,9 +5,22 @@ from __future__ import annotations
 from typing import Literal
 
 Category = Literal[
-    "salary", "business_income", "other_income", "rent", "home_loan_payment",
-    "loan_payment", "card_payment", "own_transfer", "groceries", "utilities",
-    "dining_shopping", "travel", "gambling", "property_related", "cash", "other",
+    "salary",
+    "business_income",
+    "other_income",
+    "rent",
+    "home_loan_payment",
+    "loan_payment",
+    "card_payment",
+    "own_transfer",
+    "groceries",
+    "utilities",
+    "dining_shopping",
+    "travel",
+    "gambling",
+    "property_related",
+    "cash",
+    "other",
 ]
 
 DEFINITIONS: dict[str, str] = {
@@ -35,14 +48,10 @@ BOTH = {"own_transfer", "cash", "gambling"}
 
 def allowed(category: Category, direction: str) -> bool:
     if category in BOTH:
-        return True                      # valid for credit or debit
+        return True  # valid for credit or debit
 
     if category in CREDIT_ONLY:
-        if direction == "credit":
-            return True
-        return False                     # credit-only category on a debit
+        return direction == "credit"  # credit-only category on a debit is invalid
 
     # otherwise the category is debit-only
-    if direction == "debit":
-        return True
-    return False  
+    return direction == "debit"

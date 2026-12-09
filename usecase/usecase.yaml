@@ -11,8 +11,9 @@ data_dir: data/out
 graph: null
 outbox: outbox
 
+# The runner exposes DATA_DIR/credit_policy.md as documents("root") (usecase/run.py).
 steps:
-  # Stub scaffold: each unfinished block raises NotImplementedError.
+  # 0. Check every table, relationship, meta.json and the policy before anything runs.
   - id: validate
     block: validate_data
 
@@ -33,31 +34,32 @@ steps:
   - id: graph
     block: build_graph
 
-  # 5. Decision per customer in the policy order: no_offer, then refer, then offer.
+  # 5. Decision per customer in the policy order; an agent reviews only unclear cases.
   - id: underwrite
     block: pre_underwrite
     inputs: {intent: $intent.records, graph: $graph.graph}
 
-  # 6. Independent re-check; preserve proven no_offer before referral conditions.
+  # 6. Independent re-check; only ever moves a decision down.
   - id: guard
     block: policy_guard
+    settings: {policy_folder: root}
     inputs: {decisions: $underwrite.decisions}
 
   # 7. Offers batched for the credit officer; explanation packs for referred cases.
   - id: batch
     block: approval_gate
+    settings: {policy_folder: root}
     inputs: {decisions: $guard.decisions, graph: $graph.graph}
 
   # 8. Nothing reaches the outbox without this approval.
   - id: officer_ok
     type: approval
-    message: Approve the batch of home loan offers for sending (dry run)?
+    message: Approve the batch of home loan offers for sending?
 
-  # 9. Approved offers only; written to outbox/offer_<customer_id>.json.
+  # 9. Runs only after officer_ok says yes. Sends only offers whose terms still
+  # hash to the decision_version shown in the batch.
   - id: send
     block: send_offer
-    # Runs only after officer_ok says yes. Sends only offers whose terms still
-    # hash to the decision_version shown in the batch.
     inputs: {offers: $batch.offers}
 
 # results.json (make eval) is the result before approval:

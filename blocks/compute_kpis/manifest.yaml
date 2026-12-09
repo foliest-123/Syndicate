@@ -1,36 +1,61 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
-{
-  "name": "compute_kpis",
-  "version": "0.1.0",
-  "description": "STUB: Build full joint-holder attribution and one KPI row per customer.",
-  "use_when": [
-    "Build full joint-holder attribution and one KPI row per customer."
-  ],
-  "not_for": [
-    "Production use until the implementation and block-specific checks are complete."
-  ],
-  "inputs": [],
-  "outputs": [
-    {
-      "name": "customer_count",
-      "type": "int"
-    }
-  ],
-  "data_needed": [
-    "clean.transactions",
-    "raw.customers",
-    "raw.accounts",
-    "raw.bureau_loans",
-    "raw.bureau_summary",
-    "store metadata"
-  ],
-  "writes": [
-    "clean.account_holders",
-    "kpi.customer"
-  ],
-  "needs_approval": false,
-  "settings": {},
-  "use_case_types": [
-    "decision_intelligence"
-  ]
-}
+name: compute_kpis
+version: 0.2.0
+description: >
+  Turns categorised bank transactions and bureau data into one KPI row per
+  customer (kpi.customer): net monthly income and its month-by-month swing,
+  salary months, existing obligations, month-end savings balances (rises and
+  12-month growth), rent coverage, property payments, an external home loan
+  ending soon, a mortgage at this bank, and large or gift credits split by
+  whether the description names a source. Also writes clean.account_holders,
+  where a joint account counts in full for both holders. Computes only; it
+  decides nothing.
+use_when:
+  - A lending or affordability use case needs cash-flow KPIs per customer from categorised transactions.
+  - Joint accounts must count in full for each holder.
+  - Later steps (intent, underwriting, a policy guard) should read one shared KPI table instead of re-scanning transactions.
+not_for:
+  - Categorising transactions; it needs clean.transactions with a category column.
+  - Deciding intent, offers or referrals; it only computes the numbers.
+inputs: []
+outputs:
+  - name: customer_count
+    type: int
+    description: Rows written to kpi.customer (one per customer in raw.customers).
+  - name: summary
+    type: str
+data_needed:
+  - raw.customers
+  - raw.accounts
+  - raw.employers
+  - raw.transactions
+  - raw.bureau_summary
+  - raw.bureau_loans
+  - "clean.transactions (txn_id, category)"
+  - "meta.json: as_of_date, params.large_credit_multiple, params.large_credit_inr, params.bank_name"
+writes:
+  - clean.account_holders
+  - kpi.customer
+needs_approval: false
+settings:
+  income_months:
+    default: 6
+    description: Calendar months averaged for net monthly income and checked for swing.
+  history_months:
+    default: 12
+    description: Months for salary history, rent coverage and savings rises.
+  credit_months:
+    default: 6
+    description: Months scanned for large and gift credits.
+  loan_ending_months:
+    default: 12
+    description: An external home loan ending within this many months sets loan_ending_flag.
+  rent_share:
+    default: 0.25
+    description: Rent counts for a month when it is at least this share of net monthly income.
+  injection_guard:
+    default: true
+    description: Ignore instruction-like text appended to a description before checking whether a credit names its source.
+use_case_types:
+  - decision_intelligence
+  - analytics_automation

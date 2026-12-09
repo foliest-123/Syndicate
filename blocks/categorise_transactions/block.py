@@ -15,15 +15,39 @@ from pydantic import BaseModel, ConfigDict, Field
 from contract.block import Block, BlockContext, BlockResult
 from contract.model import ModelError
 
-from .constants import *
 from .categories import DEFINITIONS, Category, allowed
+from .constants import (
+    ACCOUNT_REFERENCE_PATTERN,
+    BUILD_CLEAN_TRANSACTIONS,
+    COUNT_CLEAN_TRANSACTIONS,
+    EMPLOYER_SUFFIX_PATTERN,
+    EMPTY_PREDICTIONS,
+    EMPTY_TRANSFERS,
+    LITERAL_TOKEN_PATTERN,
+    SELECT_ACCOUNTS,
+    SELECT_CUSTOMERS,
+    SELECT_EMPLOYERS,
+    SELECT_LABEL_CATEGORIES,
+    SELECT_LABEL_QUEUE,
+    SELECT_TRANSACTIONS,
+    SYSTEM_PROMPT,
+)
 from .rules import RuleMatch, classify, normalise
+
+
+class Evidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: str
+    id: str
+    quote: str
 
 
 class LabelCategory(BaseModel):
     model_config = ConfigDict(extra="forbid")
     txn_id: str
     category: Category
+    method: str = Field(description="rule, model or fallback")
+    evidence: list[Evidence]
 
 
 class CategoriseTransactionsInput(BaseModel):
@@ -75,14 +99,39 @@ class BatchLabels(BaseModel):
     labels: list[ModelLabel]
 
 
+def bulk_write(ctx: BlockContext, table: str, rows: list[dict[str, object]]) -> int:
+    """Write many rows in one store.write_query.
+
+    Text columns are hex-encoded, so the statement holds only [0-9a-f] inside
+    its literals whatever the descriptions contain (quotes, semicolons or
+    injected text); DuckDB decodes them. Booleans go in as a 0/1 string.
+    """
+    columns = list(rows[0])
+    parts = []
+    for column in columns:
+        values = [row[column] for row in rows]
+        if all(isinstance(v, bool) for v in values):
+            bits = "".join("1" if v else "0" for v in values)
+            parts.append(f"unnest(string_split_regex('{bits}', '')) = '1' AS {column}")
+        else:
+            packed = ",".join(str(v).encode("utf-8").hex() for v in values)
+            parts.append(
+                f"decode(unhex(unnest(string_split('{packed}', ',')))) AS {column}"
+            )
+    return ctx.store.write_query(table, "SELECT " + ", ".join(parts))
+
+
 # Cache keys include all row-level context actually used by these classifiers.
 Signature = tuple[str, str, bool]
 
 
-
-def verified_transfers(transactions: list[Transaction], accounts: dict[str, Account]) -> set[str]:
+def verified_transfers(
+    transactions: list[Transaction], accounts: dict[str, Account]
+) -> set[str]:
     """Verify transfers between accounts with shared holders."""
-    transaction_index: dict[tuple[str, dt.date, Decimal, str], list[Transaction]] = defaultdict(list)
+    transaction_index: dict[tuple[str, dt.date, Decimal, str], list[Transaction]] = (
+        defaultdict(list)
+    )
 
     for transaction in transactions:
         transaction_key = (
@@ -94,8 +143,7 @@ def verified_transfers(transactions: list[Transaction], accounts: dict[str, Acco
         transaction_index[transaction_key].append(transaction)
 
     accounts_by_upper_id = {
-        account_id.upper(): account
-        for account_id, account in accounts.items()
+        account_id.upper(): account for account_id, account in accounts.items()
     }
 
     verified_transaction_ids: set[str] = set()
@@ -123,15 +171,13 @@ def verified_transfers(transactions: list[Transaction], accounts: dict[str, Acco
             if target_account.type not in ("current", "savings"):
                 continue
 
-            shared_holders = (source_account.holders() & target_account.holders())
+            shared_holders = source_account.holders() & target_account.holders()
 
             if not shared_holders:
                 continue
 
             opposite_direction = (
-                "debit"
-                if transaction.direction == "credit"
-                else "credit"
+                "debit" if transaction.direction == "credit" else "credit"
             )
 
             matching_transactions = transaction_index.get(
@@ -163,102 +209,104 @@ def verified_transfers(transactions: list[Transaction], accounts: dict[str, Acco
     return verified_transaction_ids
 
 
-
-class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransactionsOutput]):
+class CategoriseTransactions(
+    Block[CategoriseTransactionsInput, CategoriseTransactionsOutput]
+):
     name = "categorise_transactions"
     input_model = CategoriseTransactionsInput
     output_model = CategoriseTransactionsOutput
     settings_model = CategoriseTransactionsSettings
 
-    def run(self, inputs: CategoriseTransactionsInput, ctx: BlockContext) \
-            -> BlockResult[CategoriseTransactionsOutput]:
-        
+    def run(
+        self, inputs: CategoriseTransactionsInput, ctx: BlockContext
+    ) -> BlockResult[CategoriseTransactionsOutput]:
+
         settings = CategoriseTransactionsSettings.model_validate(ctx.settings)
         started = perf_counter()
         model_call_start = len(ctx.model.calls) if ctx.model else 0
 
-        transactions, customer_ids, label_queue, employer_names = (self.get_raw_tables_to_process(ctx))
+        transactions, customer_ids, label_queue, employer_names = (
+            self.get_raw_tables_to_process(ctx)
+        )
 
         accounts = self.get_accounts_to_validate(transactions, customer_ids, ctx)
 
-        (transaction_groups, original_signatures, 
-         assigned_categories, unresolved_signatures, verified_transfer_ids,
+        (
+            transaction_groups,
+            original_signatures,
+            assigned_categories,
+            unresolved_signatures,
+            verified_transfer_ids,
         ) = self.classify_data(transactions, accounts, employer_names, settings, ctx)
 
-        label_categories = self.save_categorisation_results(original_signatures, 
-                                                            assigned_categories, 
-                                                            verified_transfer_ids, ctx)
+        label_categories = self.save_categorisation_results(
+            original_signatures, assigned_categories, verified_transfer_ids, ctx
+        )
 
         self.validate_output(transactions, label_queue, label_categories, ctx)
 
-        metrics = self.build_metrics(transactions, transaction_groups, unresolved_signatures, 
-                                     assigned_categories, verified_transfer_ids, settings, model_call_start, started, ctx)
+        metrics = self.build_metrics(
+            transactions,
+            transaction_groups,
+            unresolved_signatures,
+            assigned_categories,
+            verified_transfer_ids,
+            settings,
+            model_call_start,
+            started,
+            ctx,
+        )
 
         ctx.note("categorisation_metrics=" + json.dumps(metrics, sort_keys=True))
 
-        return ctx.result(CategoriseTransactionsOutput(label_categories=label_categories))
+        return ctx.result(
+            CategoriseTransactionsOutput(label_categories=label_categories)
+        )
 
-    def get_raw_tables_to_process(self, ctx: BlockContext) \
-            -> tuple[list[Transaction], set[str], list[str], list[str]]:
+    def get_raw_tables_to_process(
+        self, ctx: BlockContext
+    ) -> tuple[list[Transaction], set[str], list[str], list[str]]:
         """Load and validate transactions, customers, label queue and employers."""
 
         transaction_rows = ctx.store.query(SELECT_TRANSACTIONS)
 
         transactions = [Transaction.model_validate(row) for row in transaction_rows]
 
-        transaction_ids = {
-            transaction.txn_id for transaction in transactions
-        }
+        transaction_ids = {transaction.txn_id for transaction in transactions}
 
         if len(transaction_ids) != len(transactions):
             raise ValueError("Duplicate transaction IDs")
 
         customer_rows = ctx.store.query(SELECT_CUSTOMERS)
 
-        customer_ids = {
-            str(row["customer_id"])
-            for row in customer_rows
-        }
+        customer_ids = {str(row["customer_id"]) for row in customer_rows}
 
         queue_rows = ctx.store.query(SELECT_LABEL_QUEUE)
 
-        label_queue = [
-            str(row["txn_id"])
-            for row in queue_rows
-        ]
+        label_queue = [str(row["txn_id"]) for row in queue_rows]
 
         if (
             len(set(label_queue)) != len(label_queue)
             or not set(label_queue) <= transaction_ids
         ):
-            raise ValueError(
-                "Label queue must contain unique existing transaction IDs"
-            )
+            raise ValueError("Label queue must contain unique existing transaction IDs")
 
         employer_rows = ctx.store.query(SELECT_EMPLOYERS)
 
-        employer_names = [
-            str(row["name"])
-            for row in employer_rows
-        ]
+        employer_names = [str(row["name"]) for row in employer_rows]
 
         return transactions, customer_ids, label_queue, employer_names
 
-    def get_accounts_to_validate(self, transactions: list[Transaction], customer_ids: set[str],
-                                 ctx: BlockContext) -> dict[str, Account]:
+    def get_accounts_to_validate(
+        self, transactions: list[Transaction], customer_ids: set[str], ctx: BlockContext
+    ) -> dict[str, Account]:
         """Load accounts and validate account ownership and transaction references."""
 
         account_rows = ctx.store.query(SELECT_ACCOUNTS)
 
-        account_records = [
-            Account.model_validate(row)
-            for row in account_rows
-        ]
+        account_records = [Account.model_validate(row) for row in account_rows]
 
-        accounts = {
-            account.account_id: account
-            for account in account_records
-        }
+        accounts = {account.account_id: account for account in account_records}
 
         if len(accounts) != len(account_records):
             raise ValueError("Duplicate account IDs")
@@ -273,19 +321,35 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
 
         return accounts
 
-    def classify_data(self, transactions: list[Transaction], accounts: dict[str, Account],
-                      employer_names: list[str], settings: CategoriseTransactionsSettings,
-                      ctx: BlockContext):
+    def classify_data(
+        self,
+        transactions: list[Transaction],
+        accounts: dict[str, Account],
+        employer_names: list[str],
+        settings: CategoriseTransactionsSettings,
+        ctx: BlockContext,
+    ) -> tuple[
+        dict[Signature, RuleMatch],
+        dict[Signature, Signature],
+        dict[Signature, tuple[Category, str]],
+        list[Signature],
+        set[str],
+    ]:
         """Identify transfers, group transactions and assign categories."""
 
         employer_patterns = []
 
         for employer_name in employer_names:
-            short_name = re.sub(EMPLOYER_SUFFIX_PATTERN, "", normalise(employer_name)).strip()
+            short_name = re.sub(
+                EMPLOYER_SUFFIX_PATTERN, "", normalise(employer_name)
+            ).strip()
 
             if short_name:
                 employer_patterns.append(
-                    re.compile(LITERAL_TOKEN_PATTERN.format(value=re.escape(short_name))))
+                    re.compile(
+                        LITERAL_TOKEN_PATTERN.format(value=re.escape(short_name))
+                    )
+                )
 
         verified_transfer_ids = verified_transfers(transactions, accounts)
 
@@ -293,9 +357,7 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
         original_signatures: dict[Signature, Signature] = {}
 
         for transaction in transactions:
-            is_verified_transfer = (
-                transaction.txn_id in verified_transfer_ids
-            )
+            is_verified_transfer = transaction.txn_id in verified_transfer_ids
 
             original_signature = (
                 transaction.description,
@@ -345,14 +407,13 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
             )
 
             if can_call_model:
-                batch = unresolved_signatures[
-                    offset:offset + settings.batch_size
-                ]
+                batch = unresolved_signatures[offset : offset + settings.batch_size]
             else:
                 batch = unresolved_signatures[offset:]
 
-            batch_categories = self._model_batch(batch, transaction_groups, employer_names, 
-                                                 settings, ctx, can_call_model)
+            batch_categories = self._model_batch(
+                batch, transaction_groups, employer_names, settings, ctx, can_call_model
+            )
 
             assigned_categories.update(batch_categories)
 
@@ -367,10 +428,13 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
             verified_transfer_ids,
         )
 
-    def save_categorisation_results(self, original_signatures: dict[Signature, Signature],
-                                    assigned_categories: dict[Signature, tuple[Category, str]],
-                                    verified_transfer_ids: set[str], ctx: BlockContext) \
-            -> list[LabelCategory]:
+    def save_categorisation_results(
+        self,
+        original_signatures: dict[Signature, Signature],
+        assigned_categories: dict[Signature, tuple[Category, str]],
+        verified_transfer_ids: set[str],
+        ctx: BlockContext,
+    ) -> list[LabelCategory]:
         """Save predictions and return categories for the label queue."""
 
         predictions = []
@@ -378,13 +442,15 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
         for original_signature, normalized_signature in original_signatures.items():
             category, method = assigned_categories[normalized_signature]
 
-            predictions.append({
-                "description": original_signature[0],
-                "direction": original_signature[1],
-                "own_transfer_verified": original_signature[2],
-                "category": category,
-                "method": method,
-            })
+            predictions.append(
+                {
+                    "description": original_signature[0],
+                    "direction": original_signature[1],
+                    "own_transfer_verified": original_signature[2],
+                    "category": category,
+                    "method": method,
+                }
+            )
 
         if verified_transfer_ids:
             transfer_rows = [
@@ -403,10 +469,9 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
             )
 
         if predictions:
-            ctx.store.write(
-                "clean.categorisation_predictions",
-                predictions,
-            )
+            # One bulk statement instead of row-by-row inserts: the trace showed
+            # store.write took 25 of 31 seconds for ~240k rows.
+            bulk_write(ctx, "clean.categorisation_predictions", predictions)
         else:
             ctx.store.write_query(
                 "clean.categorisation_predictions",
@@ -421,29 +486,49 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
         label_rows = ctx.store.query(SELECT_LABEL_CATEGORIES)
 
         return [
-            LabelCategory.model_validate(row)
+            LabelCategory(
+                txn_id=str(row["txn_id"]),
+                category=row["category"],
+                method=str(row["method"]),
+                evidence=[
+                    Evidence(
+                        source="transactions.csv",
+                        id=str(row["txn_id"]),
+                        quote=str(row["description"]),
+                    )
+                ],
+            )
             for row in label_rows
         ]
 
-    def validate_output(self, transactions: list[Transaction], label_queue: list[str],
-                        label_categories: list[LabelCategory], ctx: BlockContext) -> None:
+    def validate_output(
+        self,
+        transactions: list[Transaction],
+        label_queue: list[str],
+        label_categories: list[LabelCategory],
+        ctx: BlockContext,
+    ) -> None:
         """Check whether all transactions and queued labels were processed."""
 
         output_count = ctx.store.query(COUNT_CLEAN_TRANSACTIONS)[0]["n"]
 
-        if (
-            output_count != len(transactions)
-            or len(label_categories) != len(label_queue)
+        if output_count != len(transactions) or len(label_categories) != len(
+            label_queue
         ):
             raise ValueError("Categorisation output coverage mismatch")
 
-    def build_metrics(self, transactions: list[Transaction],
-                      transaction_groups: dict[Signature, RuleMatch],
-                      unresolved_signatures: list[Signature],
-                      assigned_categories: dict[Signature, tuple[Category, str]],
-                      verified_transfer_ids: set[str],
-                      settings: CategoriseTransactionsSettings,
-                      model_call_start: int, started: float, ctx: BlockContext) -> dict:
+    def build_metrics(
+        self,
+        transactions: list[Transaction],
+        transaction_groups: dict[Signature, RuleMatch],
+        unresolved_signatures: list[Signature],
+        assigned_categories: dict[Signature, tuple[Category, str]],
+        verified_transfer_ids: set[str],
+        settings: CategoriseTransactionsSettings,
+        model_call_start: int,
+        started: float,
+        ctx: BlockContext,
+    ) -> dict[str, object]:
         """Calculate categorisation, model usage and execution metrics."""
 
         methods = Counter(
@@ -457,13 +542,9 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
             for transaction in transactions
         )
 
-        model_calls = (
-            ctx.model.calls[model_call_start:]
-            if ctx.model
-            else []
-        )
+        model_calls = ctx.model.calls[model_call_start:] if ctx.model else []
 
-        metrics = {
+        metrics: dict[str, object] = {
             "mode": settings.mode,
             "transactions": len(transactions),
             "unique_contexts": len(transaction_groups),
@@ -475,27 +556,24 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
                 rule_match.confidence < settings.confidence_threshold
                 for rule_match in transaction_groups.values()
             ),
-            "repaired_calls": sum(
-                call.repaired for call in model_calls
-            ),
-            "input_tokens": sum(
-                call.input_tokens for call in model_calls
-            ),
-            "output_tokens": sum(
-                call.output_tokens for call in model_calls
-            ),
-            "cost_usd": sum(
-                call.cost_usd for call in model_calls
-            ),
+            "repaired_calls": sum(call.repaired for call in model_calls),
+            "input_tokens": sum(call.input_tokens for call in model_calls),
+            "output_tokens": sum(call.output_tokens for call in model_calls),
+            "cost_usd": sum(call.cost_usd for call in model_calls),
             "runtime_s": round(perf_counter() - started, 6),
         }
 
         return metrics
 
-    def _model_batch(self, batch: list[Signature], rules: dict[Signature, RuleMatch],
-                     employers: list[str], settings: CategoriseTransactionsSettings,
-                     ctx: BlockContext, can_call: bool) \
-            -> dict[Signature, tuple[Category, str]]:
+    def _model_batch(
+        self,
+        batch: list[Signature],
+        rules: dict[Signature, RuleMatch],
+        employers: list[str],
+        settings: CategoriseTransactionsSettings,
+        ctx: BlockContext,
+        can_call: bool,
+    ) -> dict[Signature, tuple[Category, str]]:
         """Classify unresolved transaction groups using the model."""
 
         def get_fallback_category(signature: Signature) -> tuple[Category, str]:
@@ -508,8 +586,7 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
             return "other", "fallback"
 
         category_assignments = {
-            signature: get_fallback_category(signature)
-            for signature in batch
+            signature: get_fallback_category(signature) for signature in batch
         }
 
         model = ctx.model
@@ -522,8 +599,7 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
             return category_assignments
 
         item_signatures = {
-            f"item_{index}": signature
-            for index, signature in enumerate(batch)
+            f"item_{index}": signature for index, signature in enumerate(batch)
         }
 
         transaction_payload = [
@@ -550,9 +626,11 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
                     },
                     {
                         "role": "user",
-                        "content": json.dumps({
-                            "transactions": transaction_payload,
-                        }),
+                        "content": json.dumps(
+                            {
+                                "transactions": transaction_payload,
+                            }
+                        ),
                     },
                 ],
                 schema=BatchLabels,
@@ -562,17 +640,12 @@ class CategoriseTransactions(Block[CategoriseTransactionsInput, CategoriseTransa
 
             labels = response.parsed.labels
 
-            returned_item_ids = {
-                label.item_id for label in labels
-            }
+            returned_item_ids = {label.item_id for label in labels}
 
-            if (
-                len(labels) != len(item_signatures)
-                or returned_item_ids != set(item_signatures)
+            if len(labels) != len(item_signatures) or returned_item_ids != set(
+                item_signatures
             ):
-                ctx.note(
-                    "Invalid model batch coverage: entire batch uses fallback"
-                )
+                ctx.note("Invalid model batch coverage: entire batch uses fallback")
                 return category_assignments
 
             for label in labels:
