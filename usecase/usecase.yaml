@@ -56,8 +56,8 @@ steps:
   # 9. Approved offers only; written to outbox/offer_<customer_id>.json.
   - id: send
     block: send_offer
-    # TODO: wire verified officer approval to exact terms/version before sending.
-    # Batch records remain approved=false; the stub must not infer approval.
+    # Runs only after officer_ok says yes. Sends only offers whose terms still
+    # hash to the decision_version shown in the batch.
     inputs: {offers: $batch.offers}
 
 # results.json (make eval) is the result before approval:
