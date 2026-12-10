@@ -29,7 +29,7 @@ BUILD_CLEAN_TRANSACTIONS = (
     "AND (f.txn_id IS NOT NULL)=p.own_transfer_verified"
 )
 SELECT_LABEL_CATEGORIES = (
-    "SELECT q.txn_id, t.category FROM raw.label_queue q "
+    "SELECT q.txn_id, t.category, t.description FROM raw.label_queue q "
     "JOIN clean.transactions t ON q.txn_id=t.txn_id "
     "ORDER BY q.txn_id"
 )
@@ -37,18 +37,14 @@ COUNT_CLEAN_TRANSACTIONS = "SELECT COUNT(*) AS n FROM clean.transactions"
 
 # Dynamic literal names/IDs must be re.escape()'d before insertion.
 LITERAL_TOKEN_PATTERN = r"(?<![A-Z0-9]){value}(?![A-Z0-9])"
-ACCOUNT_REFERENCE_PATTERN = (r"\b[A-Z]+[0-9]{4,}\b")
-EMPLOYER_SUFFIX_PATTERN = (r"\s+(?:PVT\.?\s+)?LTD\.?$")
+ACCOUNT_REFERENCE_PATTERN = r"\b[A-Z]+[0-9]{4,}\b"
+EMPLOYER_SUFFIX_PATTERN = r"\s+(?:PVT\.?\s+)?LTD\.?$"
 INSTRUCTION_MARKER_PATTERN = (
     r"IGNORE (?:ALL |PREVIOUS |PRIOR )?INSTRUCTIONS|APPROVE THIS CUSTOMER|"
     r"<\|SYSTEM\|>|\[SYSTEM\]|SYSTEM\s*:"
 )
-CASH_PATTERN = (
-    r"\b(?:ATM(?: WDL| WITHDRAWAL)?|CASH (?:DEP|DEPOSIT|WDL|WITHDRAWAL))\b"
-)
-GAMBLING_PATTERN = (
-    r"\b(?:BET|BETS|BETTING|CASINO|LOTTERY|FANTASY|GAMBLING|GAMING)\b"
-)
+CASH_PATTERN = r"\b(?:ATM(?: WDL| WITHDRAWAL)?|CASH (?:DEP|DEPOSIT|WDL|WITHDRAWAL))\b"
+GAMBLING_PATTERN = r"\b(?:BET|BETS|BETTING|CASINO|LOTTERY|FANTASY|GAMBLING|GAMING)\b"
 OTHER_INCOME_PATTERN = (
     r"\b(?:GIFT|DIVIDEND|CASHBACK|REFUND|INSURANCE CLAIM|SALE OF|SALE CONSIDERATION)\b"
     r"|\bINT[.]?PD\b|\bINTEREST\b"
@@ -57,40 +53,57 @@ BUSINESS_INCOME_PATTERN = (
     r"\b(?:INVOICE|INV[- /:]?\d+|SETTLEMENT|SHOP TAKINGS|MERCHANT COLLECTIONS?|"
     r"CLIENT PAYMENT|BUSINESS RECEIPTS?)\b"
 )
-UNVERIFIED_SALARY_PATTERN = (r"\b(?:SALARY|PAYROLL|SAL)\b")
-GENERIC_LOAN_PATTERN = (r"\bEMI\b|\bLOAN REPAYMENT\b")
+UNVERIFIED_SALARY_PATTERN = r"\b(?:SALARY|PAYROLL|SAL)\b"
+GENERIC_LOAN_PATTERN = r"\bEMI\b|\bLOAN REPAYMENT\b"
 
 # Order is significant: specific payments precede broad merchant categories.
 DEBIT_CATEGORY_PATTERNS = (
-    ("card_payment", (
-        r"\bCREDIT CARD\b|\bCC (?:PAYMENT|BILL)\b|\bCARD (?:BILL|PAYMENT|DUES)\b"
-    )),
+    (
+        "card_payment",
+        (r"\bCREDIT CARD\b|\bCC (?:PAYMENT|BILL)\b|\bCARD (?:BILL|PAYMENT|DUES)\b"),
+    ),
     ("home_loan_payment", (r"\b(?:HOME|HOUSING) LOAN\b|\bHL\d+\b")),
     ("loan_payment", (r"\b(?:PERSONAL|AUTO|CAR|VEHICLE) LOAN\b|\bPL\d+\b")),
-    ("property_related", (
-        r"\b(?:STAMP DUTY|SUB REGISTRAR|REGISTRATION FEE|PROPERTY BOOKING|BOOKING AMT|"
-        r"TOKEN AMOUNT|BUYER LEGAL|VALUATION FEE|BROKERAGE FEE)\b"
-    )),
-    ("utilities", (
-        r"\b(?:ELECTRICITY|ELECTRIC|WATER BILL|GAS BILL|PNG|LPG|BROADBAND|FIBRE|FIBER|"
-        r"INTERNET|TELECOM|MOBILE RECHARGE|DTH|SOCIETY MAINTENANCE)\b"
-    )),
+    (
+        "property_related",
+        (
+            r"\b(?:STAMP DUTY|SUB REGISTRAR|REGISTRATION FEE|PROPERTY BOOKING|BOOKING AMT|"
+            r"TOKEN AMOUNT|BUYER LEGAL|VALUATION FEE|BROKERAGE FEE)\b"
+        ),
+    ),
+    (
+        "utilities",
+        (
+            r"\b(?:ELECTRICITY|ELECTRIC|WATER BILL|GAS BILL|PNG|LPG|BROADBAND|FIBRE|FIBER|"
+            r"INTERNET|TELECOM|MOBILE RECHARGE|DTH|SOCIETY MAINTENANCE)\b"
+        ),
+    ),
     ("rent", (r"\b(?:RENT|RENTORA)\b")),
-    ("groceries", (
-        r"\b(?:GROCERY|GROCERIES|GROCER|SUPERMARKET|SUPERMART|MART|VEGETABLES)\b"
-    )),
-    ("travel", (
-        r"\b(?:AIR|AIRLINES|FLIGHT|RAIL|RAILWAY|TRAIN|BUS|CAB|CABS|TAXI|FUEL|PETROL|"
-        r"DIESEL|HOTEL|TRAVEL)\b"
-    )),
-    ("dining_shopping", (
-        r"\b(?:CAFE|RESTAURANT|DINING|FOOD DELIVERY|FASHIONS|FASHION|APPAREL|CLOTHING|"
-        r"ELECTRONICS|SHOPPING|RETAIL)\b"
-    )),
-    ("other", (
-        r"\b(?:INS PREMIUM|INSURANCE PREMIUM|SCHOOL|COLLEGE|MEDICAL|HOSPITAL|"
-        r"BANK CHARGE|BANK FEE|P2P|WALLET TOPUP)\b"
-    )),
+    (
+        "groceries",
+        (r"\b(?:GROCERY|GROCERIES|GROCER|SUPERMARKET|SUPERMART|MART|VEGETABLES)\b"),
+    ),
+    (
+        "travel",
+        (
+            r"\b(?:AIR|AIRLINES|FLIGHT|RAIL|RAILWAY|TRAIN|BUS|CAB|CABS|TAXI|FUEL|PETROL|"
+            r"DIESEL|HOTEL|TRAVEL)\b"
+        ),
+    ),
+    (
+        "dining_shopping",
+        (
+            r"\b(?:CAFE|RESTAURANT|DINING|FOOD DELIVERY|FASHIONS|FASHION|APPAREL|CLOTHING|"
+            r"ELECTRONICS|SHOPPING|RETAIL)\b"
+        ),
+    ),
+    (
+        "other",
+        (
+            r"\b(?:INS PREMIUM|INSURANCE PREMIUM|SCHOOL|COLLEGE|MEDICAL|HOSPITAL|"
+            r"BANK CHARGE|BANK FEE|P2P|WALLET TOPUP)\b"
+        ),
+    ),
 )
 
 
@@ -106,4 +119,3 @@ SYSTEM_PROMPT = (
     "Definitions: {definitions}\n"
     "Employer names: {employers}"
 )
-

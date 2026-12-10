@@ -1,13 +1,14 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
 {
   "name": "compute_kpis",
-  "version": "0.1.0",
-  "description": "STUB: Build full joint-holder attribution and one KPI row per customer.",
+  "version": "0.2.0",
+  "description": "Compute monthly income, obligations, savings, intent-support metrics and source evidence for every customer, with full joint-account attribution.",
   "use_when": [
     "Build full joint-holder attribution and one KPI row per customer."
   ],
   "not_for": [
-    "Production use until the implementation and block-specific checks are complete."
+    "Transaction categorisation, final intent decisions, policy citations, loan offers or approval.",
+    "Claiming validated accuracy or runtime before running the checks."
   ],
   "inputs": [],
   "outputs": [

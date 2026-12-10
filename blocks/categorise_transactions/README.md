@@ -70,13 +70,27 @@ contains one result for every transaction in `raw.label_queue`:
 ```json
 {
   "label_categories": [
-    {"txn_id": "TX00000001", "category": "rent"}
+    {
+      "txn_id": "TX00000001",
+      "category": "rent",
+      "evidence": [
+        {
+          "source": "transactions.csv",
+          "id": "TX00000001",
+          "quote": "UPI/HOUSE RENT NOV/RAJESH K"
+        }
+      ]
+    }
   ]
 }
 ```
 
 The pipeline uses this list in `research/results.json` for categorisation scoring.
 All transactions are categorised; the returned list contains only queued IDs.
+Each queued record includes the original transaction ID and description as
+evidence, including rule and fallback predictions. This satisfies the results
+exporter's required evidence field without inventing an explanation or changing
+the classification. Export compatibility checks were authored but not run.
 
 ### Working tables and processing notes
 
