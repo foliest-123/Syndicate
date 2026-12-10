@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import datetime as dt
-
 import pytest
 
 from contract.block import make_context
@@ -18,6 +16,19 @@ META_DEFAULT = {
     "params": {"bank_name": "Vellora Bank"},
 }
 
+EMPTY_TXN_PLACEHOLDER = [
+    {
+        "txn_id": "TX00000000",
+        "account_id": "AC00000",
+        "date": "2026-11-01",
+        "amount": 100.0,
+        "direction": "debit",
+        "balance_after": 1000.0,
+        "description": "POS/GROCERY/MART",
+        "category": "living",
+    }
+]
+
 
 def _seed_store(
     *,
@@ -26,12 +37,9 @@ def _seed_store(
     accounts: list[dict[str, object]] | None = None,
     loans: list[dict[str, object]] | None = None,
     txns: list[dict[str, object]] | None = None,
-    customers: list[dict[str, object]] | None = None,
 ) -> Store:
     store = Store()
     store.meta = dict(META_DEFAULT if meta is None else meta)
-    if customers is not None:
-        store.load_rows("raw.customers", customers)
     store.load_rows(
         "raw.accounts",
         accounts
@@ -61,8 +69,9 @@ def _seed_store(
     )
     if kpis is not None:
         store.write("kpi.customer", kpis)
-    if txns is not None:
-        store.write("clean.transactions", txns)
+    store.write(
+        "clean.transactions", txns if txns is not None else EMPTY_TXN_PLACEHOLDER
+    )
     return store
 
 
@@ -70,13 +79,15 @@ def test_intent_positive_with_kpi_table_and_evidence() -> None:
     store = _seed_store(
         kpis=[
             {
-                # Exact boundary values: 9 rises, 6.0x NMI growth, 0.25x NMI rent.
+                # Exact boundary values: 9 rises, 6.0x NMI growth, 12/12 months >= 0.25x NMI rent.
                 "customer_id": "CU0001",
                 "net_monthly_income": 100000.0,
                 "savings_rises_12m": 9,
                 "savings_growth_12m": 600000.0,
                 "rent_min_12m": 25000.0,
+                "rent_months_ge_25pct": 12,
                 "property_count_6m": 0,
+                "loan_ending_flag": False,
                 "has_bank_mortgage": False,
             },
             {
@@ -86,7 +97,9 @@ def test_intent_positive_with_kpi_table_and_evidence() -> None:
                 "savings_rises_12m": 4,
                 "savings_growth_12m": 100000.0,
                 "rent_min_12m": 0.0,
+                "rent_months_ge_25pct": 0,
                 "property_count_6m": 2,
+                "loan_ending_flag": True,
                 "has_bank_mortgage": False,
             },
         ],
@@ -179,8 +192,10 @@ def test_lookalikes_one_signal_and_joint_mortgage_excluded() -> None:
                 "net_monthly_income": 90000.0,
                 "savings_rises_12m": 8,
                 "savings_growth_12m": 600000.0,
-                "rent_min_12m": 22000.0,  # < 0.25 * 90000 = 22500
+                "rent_min_12m": 22000.0,
+                "rent_months_ge_25pct": 11,
                 "property_count_6m": 1,
+                "loan_ending_flag": True,
                 "has_bank_mortgage": False,
             },
             {
@@ -190,7 +205,9 @@ def test_lookalikes_one_signal_and_joint_mortgage_excluded() -> None:
                 "savings_rises_12m": 10,
                 "savings_growth_12m": 700000.0,
                 "rent_min_12m": 30000.0,
+                "rent_months_ge_25pct": 12,
                 "property_count_6m": 0,
+                "loan_ending_flag": False,
                 "has_bank_mortgage": False,  # even if stale, raw.accounts catches it
             },
             {
@@ -200,7 +217,9 @@ def test_lookalikes_one_signal_and_joint_mortgage_excluded() -> None:
                 "savings_rises_12m": 2,
                 "savings_growth_12m": 10000.0,
                 "rent_min_12m": 0.0,
+                "rent_months_ge_25pct": 0,
                 "property_count_6m": 0,
+                "loan_ending_flag": False,
                 "has_bank_mortgage": True,
             },
         ],
@@ -262,13 +281,15 @@ def test_loan_ending_and_zero_income_boundaries() -> None:
     store = _seed_store(
         kpis=[
             {
-                # Zero NMI must not trigger savings/rent even with 0 growth/rent.
+                # Zero NMI must not trigger savings/rent even if counts/months are high.
                 "customer_id": "CU0001",
                 "net_monthly_income": 0.0,
                 "savings_rises_12m": 10,
                 "savings_growth_12m": 0.0,
                 "rent_min_12m": 0.0,
+                "rent_months_ge_25pct": 12,
                 "property_count_6m": 2,
+                "loan_ending_flag": False,
                 "has_bank_mortgage": False,
             }
         ],
@@ -307,85 +328,22 @@ def test_loan_ending_and_zero_income_boundaries() -> None:
     assert rec.has_intent is False
 
 
-def test_fallback_computes_from_clean_transactions_without_kpi_table() -> None:
-    txns: list[dict[str, object]] = []
-    # 13 monthly snapshots from 2025-11 .. 2026-11 with rising savings balances + rent + salary.
-    txn_num = 1
-    balance = 100000.0
-    for idx in range(13):
-        year = 2025 + (11 + idx - 1) // 12
-        month = (11 + idx - 1) % 12 + 1
-        d = dt.date(year, month, 10).isoformat()
-        if idx >= 7:
-            # 6 months of salary: 100k each -> NMI = 100k
-            balance += 100000.0
-            txns.append(
-                {
-                    "txn_id": f"TX{txn_num:08d}",
-                    "account_id": "AC00001",
-                    "date": d,
-                    "amount": 100000.0,
-                    "direction": "credit",
-                    "balance_after": balance,
-                    "description": "NEFT/SAL/KESTRELWORKS",
-                    "category": "salary",
-                }
-            )
-            txn_num += 1
-        else:
-            balance += 60000.0
-            txns.append(
-                {
-                    "txn_id": f"TX{txn_num:08d}",
-                    "account_id": "AC00001",
-                    "date": d,
-                    "amount": 60000.0,
-                    "direction": "credit",
-                    "balance_after": balance,
-                    "description": "INT.PD:SB",
-                    "category": "other_income",
-                }
-            )
-            txn_num += 1
-        if idx >= 1:
-            # 12 months of rent (26k >= 25% of 100k), keeping balance strictly rising each month.
-            balance -= 26000.0
-            txns.append(
-                {
-                    "txn_id": f"TX{txn_num:08d}",
-                    "account_id": "AC00001",
-                    "date": dt.date(year, month, 15).isoformat(),
-                    "amount": 26000.0,
-                    "direction": "debit",
-                    "balance_after": balance,
-                    "description": "UPI/RENT/RAJESH K",
-                    "category": "rent",
-                }
-            )
-            txn_num += 1
-
-    store = _seed_store(
-        customers=[
-            {
-                "customer_id": "CU0001",
-                "employment_type": "salaried",
-                "employer_id": "EM001",
-            }
-        ],
-        txns=txns,
-    )
-    result = DetectIntent().run(
-        DetectIntentInput(), make_context(store=store, block_name="detect_intent")
-    )
-    rec = result.output.records[0]
-    assert rec.has_intent is True
-    assert rec.signals_fired == ["savings", "rent"]
-
-
 def test_invalid_metadata_or_missing_tables_fail() -> None:
     bad_meta_store = _seed_store(
         meta={"statement": 2, "seed": 42, "as_of_date": "2026-11-15", "params": {}},
-        kpis=[],
+        kpis=[
+            {
+                "customer_id": "CU0001",
+                "net_monthly_income": 50000.0,
+                "savings_rises_12m": 0,
+                "savings_growth_12m": 0.0,
+                "rent_min_12m": 0.0,
+                "rent_months_ge_25pct": 0,
+                "property_count_6m": 0,
+                "loan_ending_flag": False,
+                "has_bank_mortgage": False,
+            }
+        ],
     )
     with pytest.raises(ValueError, match="month-end"):
         DetectIntent().run(
@@ -393,10 +351,9 @@ def test_invalid_metadata_or_missing_tables_fail() -> None:
             make_context(store=bad_meta_store, block_name="detect_intent"),
         )
 
-    empty_store = Store()
-    empty_store.meta = dict(META_DEFAULT)
-    with pytest.raises(ValueError, match="missing required table"):
+    no_kpi_store = _seed_store(kpis=None)
+    with pytest.raises(ValueError, match="missing required table: kpi.customer"):
         DetectIntent().run(
             DetectIntentInput(),
-            make_context(store=empty_store, block_name="detect_intent"),
+            make_context(store=no_kpi_store, block_name="detect_intent"),
         )

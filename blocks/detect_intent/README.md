@@ -14,7 +14,7 @@ No pipeline payload. Read `kpi.customer`, `clean.transactions`, `raw.accounts`, 
 
 ## Reads and writes
 
-Reads: `kpi.customer` (with fallback calculation from `clean.transactions` + `raw.customers` if `kpi.customer` is absent), `clean.transactions`, `raw.accounts`, `raw.bureau_loans`, `store metadata`.
+Reads: `kpi.customer`, `clean.transactions`, `raw.accounts`, `raw.bureau_loans`, `store metadata`.
 
 Writes: none.
 
