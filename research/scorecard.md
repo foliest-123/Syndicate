@@ -1,24 +1,24 @@
 # Scorecard: statement 2 (Retail Banking)
 
-- Data: `data/out`
-- Generated: 2026-12-09 19:27 UTC
+- Data: `data\out`
+- Generated: 2026-12-10 04:54 UTC
 - Run: ok, 10 steps, model `offline`
 
 ## Steps (trace)
 
 | Step | Status | Seconds | Model calls | Cost |
 |---|---|---|---|---|
-| validate | ok | 4.23 | 0 | $0.0000 |
-| categorise | ok | 5.92 | 0 | $0.0000 |
-| kpis | ok | 0.94 | 0 | $0.0000 |
-| intent | ok | 1.74 | 0 | $0.0000 |
-| graph | ok | 0.03 | 0 | $0.0000 |
-| underwrite | ok | 0.06 | 0 | $0.0000 |
-| guard | ok | 0.23 | 0 | $0.0000 |
-| batch | ok | 0.03 | 0 | $0.0000 |
+| validate | ok | 7.72 | 0 | $0.0000 |
+| categorise | ok | 13.22 | 0 | $0.0000 |
+| kpis | ok | 2.99 | 0 | $0.0000 |
+| intent | ok | 4.24 | 0 | $0.0000 |
+| graph | ok | 0.05 | 0 | $0.0000 |
+| underwrite | ok | 0.15 | 0 | $0.0000 |
+| guard | ok | 0.62 | 0 | $0.0000 |
+| batch | ok | 0.09 | 0 | $0.0000 |
 | officer_ok | pending | 0.00 | 0 | $0.0000 |
-| send | ok | 0.01 | 0 | $0.0000 |
-- Cost $0.0000, 0 model calls, 13.4s
+| send | ok | 0.04 | 0 | $0.0000 |
+- Cost $0.0000, 0 model calls, 29.8s
 
 ## Pass test
 
@@ -81,4 +81,4 @@ Full detail and method in `research/techniques.md` and the decision note.
 |---|---|---|
 | 0/12 | 10/12 | 0/4 |
 
-**Tracing** (seconds per step above): the trace showed categorise at 30.8 s, 81% of the run, 25 s of it in row-by-row store.write; after a bulk write_query this run's categorise took 5.9 s with identical output on all 394,320 transactions.
+**Tracing** (seconds per step above): the trace showed categorise at 30.8 s, 81% of the run, 25 s of it in row-by-row store.write; after a bulk write_query this run's categorise took 13.2 s with identical output on all 394,320 transactions.
