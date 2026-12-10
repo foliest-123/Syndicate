@@ -1,39 +1,35 @@
 # send_offer
 
-Status: **stub, not implemented**. Owner: P2; M1 backup.
+Status: **implemented**. Owner: Ajay.
 
-Plan or write only unchanged explicitly approved home-loan offers.
+Writes approved offers to `outbox/offer_<customer_id>.json`. The last step of the chain.
 
-## Inputs
+## How approval reaches it
 
-- `offers: list[OfferRecord]`
+`approval_gate` builds the batch (`approved=false`) → the runner's `officer_ok` step
+asks the officer → `send_offer` runs only if the answer was yes. The manifest also sets
+`needs_approval: true`, so the runner asks again if it is ever used without an approval
+step in front. "No" stops the run before this step; a dry run plans the files only.
 
-## Outputs
+## What it sends, and what it skips
 
-- `planned_customer_ids: list[str]`
-- `written_customer_ids: list[str]`
-- `skipped_customer_ids: list[str]`
+Sends a record only if all hold; otherwise skips it with the reason:
 
-## Reads and writes
+| Check | Skip reason |
+|---|---|
+| `decision` is `offer` | `not_an_offer` |
+| `has_intent` is true | `no_intent` |
+| positive `max_amount` and a `rate_band` | `invalid_terms` |
+| has a `decision_version` (came from the approval batch) | `missing_version` |
+| terms still hash to that `decision_version` (same recipe as `approval_gate`) | `stale_terms` |
+| if `approved_version` is set, it equals `decision_version` | `stale_approval` |
+| first record for this customer in the run | `duplicate` |
+| an outbox was given | `no_outbox` |
 
-Reads: `approved offer inputs and verified officer approval context`.
+A re-run writes the same file name, so a customer never gets two offers.
 
-Writes: `outbox/offer_<customer_id>.json`.
+## Checked
 
-## Implementation checklist
-
-- [ ] Require offer status, positive amount, valid rate band and matching explicit approval version.
-- [ ] Use ctx.outbox.write; do not send external messages or bypass approval.
-- [ ] In dry run, distinguish planned_file_write from a persisted file; Outbox.write returns None.
-- [ ] Define repeat-run deduplication; record skipped records and reasons.
-
-## Done when
-
-- [ ] Only approved unchanged offers create outbox events.
-- [ ] Pending, denied, stale and referral records cause no write attempt.
-
-## Development rules
-
-Use the provided context APIs. Do not import another block. Keep local record shapes aligned with `docs/INTERFACES.md`. Replace the test placeholder with small fixtures covering normal, boundary, invalid-input and failure paths. Model checks use FakeModel. No tests or pipeline runs were performed when creating this scaffold.
-
-`run()` intentionally raises `NotImplementedError`; it does not return empty or fabricated successful results. Manifest ports match the draft models, but business behaviour and integration remain to be implemented.
+`test_block.py`: 10 behaviour tests. Through the runner (`approval_gate` → approval →
+`send_offer`): a dry run plans 2 files and writes none; a live run with "yes" writes 2;
+"no" stops before this step.
