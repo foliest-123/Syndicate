@@ -19,7 +19,7 @@ steps:
   # 1. Raw tables become clean.transactions (one category per transaction).
   - id: categorise
     block: categorise_transactions
-    settings: {mode: hybrid, confidence_threshold: 0.8}
+    settings: {mode: rules_only, confidence_threshold: 0.8}
 
   # 2. One row per customer in kpi.customer (income, obligations, savings, rent, flags).
   - id: kpis
@@ -46,7 +46,7 @@ steps:
   # 7. Offers batched for the credit officer; explanation packs for referred cases.
   - id: batch
     block: approval_gate
-    inputs: {decisions: $guard.decisions, graph: $graph.graph}
+    inputs: {decisions: $guard.decisions}
 
   # 8. Nothing reaches the outbox without this approval.
   - id: officer_ok
@@ -54,11 +54,11 @@ steps:
     message: Approve the batch of home loan offers for sending (dry run)?
 
   # 9. Approved offers only; written to outbox/offer_<customer_id>.json.
-  - id: send
-    block: send_offer
-    # TODO: wire verified officer approval to exact terms/version before sending.
-    # Batch records remain approved=false; the stub must not infer approval.
-    inputs: {offers: $batch.offers}
+  # - id: send
+  #   block: send_offer
+  #   # TODO: wire verified officer approval to exact terms/version before sending.
+  #   # Batch records remain approved=false; the stub must not infer approval.
+  #   inputs: {offers: $batch.offers}
 
 # results.json (make eval) is the result before approval:
 # customers = every customer; transactions = the label-queue categories.

@@ -1,22 +1,21 @@
 # Scorecard
 
 - Data: `data\out`
-- Generated: 2026-12-07 14:01 UTC
-- Run: failed, 1 steps
+- Generated: 2026-12-10 04:48 UTC
+- Run: ok, 9 steps
 - Statement 2, seed 42; results statement 2
-- Cost $0.0000, 0 model calls, 0.8s
-- PARTIAL results (a step failed): step categorise: FileNotFoundError: no block.py in C:\Users\OrCon\gradient_starter_repo\blocks\categorise_transactions; results.customers: "$guard.decisions: no earlier step with id 'guard' produced output"; results.transactions: "$categorise.label_categories: no earlier step with id 'categorise' produced output"
+- Cost $0.0000, 0 model calls, 113.6s
 
 | Record type | Measure | Value |
 |---|---|---|
-| customers | coverage | 0.0% |
-| customers | with evidence | 0.0% |
-| customers | has_intent | not predicted |
-| customers | expected_decision | not predicted |
-| customers | max_amount | not predicted |
-| customers | rate_band | not predicted |
-| customers | deciding_clauses | not predicted |
+| customers | coverage | 100.0% |
+| customers | with evidence | 100.0% |
+| customers | has_intent accuracy | 100.0% |
+| customers | decision accuracy | 100.0% |
+| customers | max_amount accuracy | 100.0% |
+| customers | rate_band accuracy | 100.0% |
+| customers | deciding_clauses accuracy | 0.0% |
 | customers | tags | not predicted |
-| transactions | coverage | 0.0% |
-| transactions | with evidence | 0.0% |
-| transactions | category | not predicted |
+| transactions | coverage | 100.0% |
+| transactions | with evidence | 100.0% |
+| transactions | category accuracy | 79.2% |

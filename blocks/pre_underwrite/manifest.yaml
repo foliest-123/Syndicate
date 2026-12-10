@@ -1,13 +1,14 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
 {
   "name": "pre_underwrite",
-  "version": "0.1.0",
-  "description": "STUB: Pre-underwrite intent customers using exact policy and bounded evidence-gathering tools.",
+  "version": "0.2.0",
+  "description": "Apply ordered fixed credit policy, exact affordability and bounded agent review with source evidence.",
   "use_when": [
     "Pre-underwrite intent customers using exact policy and bounded evidence-gathering tools."
   ],
   "not_for": [
-    "Production use until the implementation and block-specific checks are complete."
+    "Officer approval or sending offers; these are separate stages.",
+    "Unvalidated production use; implementation has not been executed or tested."
   ],
   "inputs": [
     {
@@ -17,6 +18,11 @@
     {
       "name": "graph",
       "type": "GraphFile"
+    },
+    {
+      "name": "policy_text",
+      "type": "str | null",
+      "description": "Optional supplied dataset policy text for the root-document loader integration; defaults to null."
     }
   ],
   "outputs": [
@@ -28,6 +34,9 @@
   "data_needed": [
     "kpi.customer",
     "clean.transactions",
+    "raw.customers",
+    "raw.accounts",
+    "raw.employers",
     "raw.bureau_summary",
     "raw.bureau_loans",
     "supplied credit_policy.md",
@@ -47,6 +56,10 @@
     "agent_max_cost_usd": {
       "default": 2.0,
       "description": "Development default; tune from measurements, not a policy override."
+    },
+    "policy_folder": {
+      "default": "policy",
+      "description": "Dataset document folder used only when policy_text is omitted; root policy loading remains a runner integration task."
     }
   },
   "use_case_types": [

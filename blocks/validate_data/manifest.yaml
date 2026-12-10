@@ -1,15 +1,22 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
 {
   "name": "validate_data",
-  "version": "0.1.0",
-  "description": "STUB: Validate required banking data and policy metadata before inference.",
+  "version": "0.2.0",
+  "description": "Validate loaded banking schemas, values, references, history, metadata and supplied policy before inference; fail by default on invalid data.",
   "use_when": [
     "Validate required banking data and policy metadata before inference."
   ],
   "not_for": [
-    "Production use until the implementation and block-specific checks are complete."
+    "Transaction categorisation, customer eligibility or external approval.",
+    "Reading files or repairing datasets; the runner loads data before this block."
   ],
-  "inputs": [],
+  "inputs": [
+    {
+      "name": "policy_text",
+      "type": "str | null",
+      "description": "Optional policy text from the selected dataset; otherwise use the configured document folder."
+    }
+  ],
   "outputs": [
     {
       "name": "valid",
@@ -32,7 +39,24 @@
   ],
   "writes": [],
   "needs_approval": false,
-  "settings": {},
+  "settings": {
+    "policy_folder": {
+      "default": "policy",
+      "description": "Dataset document folder used when policy_text is not provided; root document access requires runner integration."
+    },
+    "fail_on_error": {
+      "default": true,
+      "description": "Raise DataValidationError on invalid input. False returns an inspection report; callers must not treat it as a passed gate."
+    },
+    "enforce_minimum_sizes": {
+      "default": false,
+      "description": "Also require at least 1000 customers and 2000 queued transactions; disabled for small standalone fixtures."
+    },
+    "max_reported_issues": {
+      "default": 100,
+      "description": "Maximum detailed issue groups reported, plus an omitted-count summary. All checks still execute."
+    }
+  },
   "use_case_types": [
     "decision_intelligence"
   ]
