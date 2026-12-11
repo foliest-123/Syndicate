@@ -136,6 +136,8 @@ const node = (type: string, column: number, y: number, config: FlowNode["config"
 });
 const edge = (from: FlowNode, to: FlowNode, port: FlowEdge["port"] = "out"): FlowEdge => ({ id: newId("e"), from: from.id, to: to.id, port });
 
+const BANKING_DEFAULT = ["validate_data", "categorise_transactions", "compute_kpis", "detect_intent", "build_graph", "pre_underwrite", "policy_guard", "approval_gate", "banking_approval", "send_offer"];
+
 /** The flow a new use case opens with, from its spec: the trigger, and where its results go. A kind that changes
  *  a target system also gets its approval and its write step, since nothing is written without one */
 export function starterGraph(spec: Pick<Spec, "kind" | "values"> & Partial<Pick<Spec, "area">>): Graph {
@@ -143,7 +145,11 @@ export function starterGraph(spec: Pick<Spec, "kind" | "values"> & Partial<Pick<
   const str = (k: string) => (typeof v[k] === "string" ? (v[k] as string) : "");
   const list = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
   const trigger = node("trigger", 0, 40, { when: str("frequency") || str("cadence") || null });
-  if (spec.area === "retail-banking") return { nodes: [trigger], edges: [] };
+  if (spec.area === "retail-banking") {
+    // The default banking flow, ready to test run: every implemented block in order, which the user can then edit
+    const chain = [trigger, ...BANKING_DEFAULT.map((type, i) => node(type, i + 1, 40))];
+    return { nodes: chain, edges: chain.slice(1).map((n, i) => edge(chain[i], n)) };
+  }
   if (!kindOf(spec.kind).changesSystem) {
     const channel = str("channel");
     const out =

@@ -79,13 +79,13 @@ export function useSyndicate(enabled = true) {
     timer = setTimeout(poll, 750);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [active?.id, enabled, refresh]);
-  const start = async (dataset: string, graph: Graph, useModel: boolean) => {
+  const start = async (dataset: string, graph: Graph) => {
     if (submitting.current || active) return;
     submitting.current = true; setStarting(true); setError(null);
     try {
       const run = await bankingRequest<BankingRun>("/runs", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dataset, graph, use_model: useModel }),
+        body: JSON.stringify({ dataset, graph }),
       });
       if (!mounted.current) return;
       setRuns((rs) => [run, ...rs]); selectRun(run.id);

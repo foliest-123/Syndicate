@@ -29,6 +29,7 @@ export type ReviewOffer = CustomerDecision & {
   decision_version: string; status: "pending" | "written" | "approved_pending_write" | "write_failed";
   approved: boolean; approved_version: string | null;
   reviewer: string | null; approved_at: string | null; outbox_path: string | null; write_error: string | null;
+  revoked_by: string | null; revoked_at: string | null;
 };
 export type OfferBatch = {
   run_id: string; batch_version: string | null; can_approve: boolean; reason: string;
@@ -39,6 +40,30 @@ export type OfferApprovalResult = {
   written_customer_ids: string[]; already_written_customer_ids: string[];
   failed: { customer_id: string; error: string }[]; receipt_path: string | null;
 };
+
+export type OfferRevokeResult = { revoked_customer_ids: string[]; receipt_path: string };
+
+/** Streams the model's plain-language summary of one stored decision; resolves when the model finishes. */
+export async function streamExplanation(runId: string, customerId: string, onText: (text: string) => void, signal: AbortSignal): Promise<void> {
+  let response: Response;
+  try { response = await fetch(`/api/syndicate/runs/${runId}/customers/${encodeURIComponent(customerId)}/explain`, { signal }); }
+  catch (e) { if (signal.aborted) throw e; throw new Error("Cannot reach the local Syndicate API. Start the Python bridge, then retry."); }
+  if (!response.ok || !response.body) {
+    const body = await response.json().catch(() => ({})) as { error?: string };
+    throw new BankingRequestError(body.error ?? `Summary request failed (${response.status})`, response.status);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+    onText(text);
+  }
+  text += decoder.decode();
+  onText(text);
+}
 
 export class BankingRequestError extends Error {
   constructor(message: string, readonly status: number) { super(message); this.name = "BankingRequestError"; }
@@ -54,3 +79,4 @@ export async function bankingRequest<T>(path: string, init?: RequestInit): Promi
   if (!response.ok) throw new BankingRequestError(body.error ?? `Pipeline request failed (${response.status})`, response.status);
   return body;
 }
+export type ReferralCheck = { customer_id: string; deciding_clauses: string[]; checks: string[] };

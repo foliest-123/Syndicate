@@ -223,7 +223,7 @@ export const bankingArea: BusinessArea = {
       id: "banking-credit", name: "Credit policy & officer approval", icon: CreditCardIcon,
       goldTables: ["kpi.customer", "raw.bureau_summary", "raw.bureau_loans"],
       kpis: ["Score band", "Defaults (24 months)", "Maximum offer amount", "Offer rate band"],
-      blocks: [sb("pre_underwrite", "Pre-underwrite customers", "ai", "Produce no_offer, refer or offer with policy clauses and evidence"), sb("policy_guard", "Check credit policy", "check", "Independently validate decisions"), sb("approval_gate", "Prepare officer review", "approval", "Prepare offer batches and referral explanations for the credit officer"), sb("send_offer", "Prepare approved offers", "deliver", "Write approved offers only when enabled and approved")],
+      blocks: [sb("pre_underwrite", "Pre-underwrite customers", "ai", "Produce no_offer, refer or offer with policy clauses and evidence"), sb("policy_guard", "Check credit policy", "check", "Independently validate decisions"), sb("approval_gate", "Prepare officer review", "approval", "Prepare offer batches and referral explanations for the credit officer"), sb("banking_approval", "Credit officer approval", "approval", "Credit officer approves the prepared offer batch before offers are sent"), sb("send_offer", "Prepare approved offers", "deliver", "Write approved offers only when enabled and approved")],
     },
   ],
 };

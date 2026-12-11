@@ -36,3 +36,23 @@ export const bankingKpiDetails: Record<string, { field: string; description: str
   "Maximum offer amount": { field: "max_amount", description: "Maximum home-loan amount in the final decision, in INR; available for offer decisions." },
   "Offer rate band": { field: "rate_band", description: "Policy rate band in the final offer decision. This is a band identifier, not an interest percentage." },
 };
+
+/** A one-line reason an officer can act on, from the decision's policy clauses (data/out/policy/credit_policy.md). */
+export function decisionReason(row: { decision: string; has_intent: boolean; deciding_clauses: string[] }): string {
+  const c = new Set(row.deciding_clauses);
+  if (row.decision === "offer") return "Passes salary history, affordability and credit score checks";
+  if (row.decision === "refer") {
+    const reasons = [
+      c.has("§3.3") && "Self-employed income swings more than 30% month to month",
+      c.has("§3.4") && "Large credit with no stated source",
+      c.has("§3.5") && "Credit described as a gift",
+    ].filter(Boolean);
+    return reasons.length ? reasons.join(" · ") : "Needs an officer's review";
+  }
+  if (c.has("§4.1")) return "Recent default, or credit score band D or E";
+  if (c.has("§3.2") || c.has("§4.2")) return "Salary not received in each of the last 12 months";
+  if (c.has("§3.1") || c.has("§4.3")) return "Existing loan payments leave no room for a new EMI";
+  if (!row.has_intent) return "No home-loan intent signals";
+  if (c.has("§1.2")) return "Already holds a mortgage with the bank";
+  return "Not eligible under the credit policy";
+}

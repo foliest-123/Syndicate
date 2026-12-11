@@ -25,7 +25,9 @@ from contract.manifest import load_manifest
 from contract.scoring import load_results
 from usecase.model import make_model
 from usecase.run import ROOT, UseCase, run_usecase
-from usecase.studio_approval import ApprovalConflict, approve_and_write, atomic_write, freeze_batch, list_offers
+from usecase.studio_approval import ApprovalConflict, approve_and_write, atomic_write, freeze_batch, list_offers, revoke_approval
+from usecase.studio_explain import stream_explanation
+from usecase.studio_referrals import referral_checks
 from usecase.studio_model import load_local_environment, model_configuration, redact_secrets, save_model_configuration
 
 OUTPUT = ROOT / "runs" / "studio"
@@ -43,6 +45,8 @@ TITLES = {
     "policy_guard": "Check credit policy", "approval_gate": "Prepare officer review",
     "send_offer": "Prepare approved offers",
 }
+# Blocks that can call the configured model; each one's card has its own switch.
+MODEL_BLOCKS = ("categorise_transactions", "pre_underwrite")
 STEP_LINE = re.compile(r"^\[(\d+)/(\d+)\]\s+(\S+)\s+\S+\s+(ok|failed|denied|pending|skipped)(?:\s+([0-9.]+)s)?")
 ORIGINS = {f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 8000)}
 
@@ -146,7 +150,13 @@ def compile_canvas(graph: object) -> tuple[dict[str, Any], list[dict[str, Any]]]
             )
         manifest = load_manifest(ROOT / "blocks" / kind / "manifest.yaml")
         config = node.get("config", {})
-        if not isinstance(config, dict) or set(config) - set(manifest.settings):
+        if not isinstance(config, dict):
+            raise ValueError(f"Unsupported settings for {kind}")
+        config = dict(config)
+        wants_model = config.pop("use_model", None) in (True, "true")
+        if wants_model and kind not in MODEL_BLOCKS:
+            raise ValueError(f"{TITLES[kind]} cannot use a model")
+        if set(config) - set(manifest.settings):
             raise ValueError(f"Unsupported settings for {kind}")
         settings = {name: value for name, value in config.items() if value is not None and value != ""}
         for name, value in list(settings.items()):
@@ -154,13 +164,13 @@ def compile_canvas(graph: object) -> tuple[dict[str, Any], list[dict[str, Any]]]
                 settings[name] = value == "true"
         if kind == "validate_data" and settings.get("fail_on_error", True) is not True:
             raise ValueError("Validation must fail on invalid data in a pipeline run")
-        step = {"id": key, "block": kind, "settings": settings,
+        step = {"id": key, "block": kind, "settings": settings, "use_model": wants_model,
                 "inputs": {port: f"${blocks[upstream]}.{field}" for port, (upstream, field) in bindings.get(kind, {}).items()}}
         steps.append(step)
         blocks[kind] = key
         display.append({"id": key, "block": kind, "title": str(node.get("title") or TITLES[kind]),
                         "stage": STAGES[kind], "description": manifest.description,
-                        "settings": settings, "configured": True})
+                        "settings": settings, "configured": True, "use_model": wants_model})
     if not blocks:
         raise ValueError("Add at least one implemented banking block after the Trigger")
     results = {}
@@ -216,17 +226,18 @@ def start_run(payload: dict[str, Any]) -> dict[str, Any]:
     spec, display = compile_canvas(payload.get("graph"))
     categoriser = next((s for s in spec["steps"] if s.get("block") == "categorise_transactions"), None)
     mode = categoriser["settings"].get("mode", "rules_only") if categoriser else "rules_only"
-    use_model = payload.get("use_model", False)
+    # The model is enabled per block on the canvas; "use_model" is accepted from older clients and ignored.
+    use_model = any(step.get("use_model") for step in spec["steps"])
     if not isinstance(dataset, str) or dataset not in available:
         raise ValueError("Choose a discovered dataset under data/")
     if mode not in ("rules_only", "hybrid", "model_only") or type(use_model) is not bool:
         raise ValueError("Invalid categorisation mode or model option")
-    if mode == "model_only" and not use_model:
-        raise ValueError("Model-only requires configured model access")
+    if mode == "model_only" and not (categoriser and categoriser.get("use_model")):
+        raise ValueError('Model-only categorisation needs "Use the configured model" switched on in the Categorise transactions card')
     UseCase.model_validate(spec)
     with LOCK:
         if use_model and not model_configuration()["configured"]:
-            raise ValueError("Configure the model in Test run settings before enabling model access")
+            raise ValueError("Configure the model in the Categorise or Pre-underwrite card before enabling it")
         if any(job["status"] == "running" for job in JOBS.values()):
             raise RuntimeError("Another pipeline run is active; wait for it to finish")
         run_id = uuid.uuid4().hex
@@ -345,6 +356,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlsplit(self.path)
         parts = path.path.rstrip("/").split("/")
+        if len(parts) == 6 and parts[1:4] == ["api", "syndicate", "runs"] and parts[5] == "referrals":
+            self.referrals(parts[4], parse_qs(path.query))
+            return
+        if len(parts) == 8 and parts[1:4] == ["api", "syndicate", "runs"] and parts[5] == "customers" and parts[7] == "explain":
+            self.explain(parts[4], parts[6])
+            return
         try:
             if path.path == "/api/syndicate/model":
                 with LOCK:
@@ -387,12 +404,79 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as error:
             self.send_json(500, {"error": f"{type(error).__name__}: {error}"})
 
+    def referrals(self, run_id: str, query: dict[str, list[str]]) -> None:
+        """Referred customers with the specific items the officer should check, built once per run."""
+        try:
+            offset = max(0, int(query.get("offset", ["0"])[0]))
+            limit = min(100, max(1, int(query.get("limit", ["25"])[0])))
+        except ValueError:
+            self.send_json(400, {"error": "Invalid offset or limit"})
+            return
+        with LOCK:
+            job = JOBS.get(run_id)
+            cached = job.get("_referrals") if job else None
+            records = copy.deepcopy(job["records"].get("customers", [])) if job and cached is None else None
+            dataset = job["dataset"] if job else None
+        if job is None:
+            self.send_json(404, {"error": "Run not found; the local API may have restarted"})
+            return
+        if cached is None:
+            data_dir = datasets().get(dataset or "")
+            try:
+                cached = referral_checks(records or [], data_dir) if data_dir else []
+            except (OSError, ValueError) as error:
+                self.send_json(500, {"error": f"Could not read the run's transactions: {error}"})
+                return
+            with LOCK:
+                job["_referrals"] = cached
+        self.send_json(200, {"total": len(cached), "rows": cached[offset:offset + limit]})
+
+    def explain(self, run_id: str, customer_id: str) -> None:
+        """Stream the approver-facing explanation of one stored customer decision as plain text."""
+        with LOCK:
+            job = JOBS.get(run_id)
+            record = next((copy.deepcopy(row) for row in (job or {}).get("records", {}).get("customers", [])
+                           if row.get("customer_id") == customer_id), None)
+        if job is None:
+            self.send_json(404, {"error": "Run not found; the local API may have restarted"})
+            return
+        if record is None:
+            self.send_json(404, {"error": f"No decision for {customer_id} in this run"})
+            return
+        try:
+            model = make_model()
+        except Exception as error:
+            self.send_json(409, {"error": redact_secrets(f"The configured model could not start: {error}")})
+            return
+        if model is None:
+            self.send_json(409, {"error": "Configure a model (in the Categorise or Pre-underwrite card) to get a plain-language summary"})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Accel-Buffering", "no")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        try:
+            for piece in stream_explanation(model, record):
+                self.wfile.write(redact_secrets(piece).encode("utf-8"))
+                self.wfile.flush()
+        except ConnectionError:
+            return  # The approver closed the summary (aborted, reset or broken pipe); nothing left to send to.
+        except Exception as error:
+            try:
+                self.wfile.write(redact_secrets(f"\n\n[The summary stopped: {type(error).__name__}: {error}]").encode("utf-8"))
+            except ConnectionError:
+                pass
+
     def do_POST(self) -> None:
         if not self.allowed_request():
             self.send_json(403, {"error": "Local Studio requests only"})
             return
         parts = self.path.rstrip("/").split("/")
-        approval_route = len(parts) == 7 and parts[1:4] == ["api", "syndicate", "runs"] and parts[5:] == ["offers", "approve"]
+        offer_action = parts[6] if len(parts) == 7 and parts[1:4] == ["api", "syndicate", "runs"] and parts[5] == "offers" and parts[6] in ("approve", "revoke") else None
+        approval_route = offer_action is not None
         if self.path not in ("/api/syndicate/runs", "/api/syndicate/model") and not approval_route:
             self.send_json(404, {"error": "Unknown endpoint"})
             return
@@ -411,7 +495,8 @@ class Handler(BaseHTTPRequestHandler):
                     if job is None:
                         self.send_json(404, {"error": "Run not found; run and review the workflow in this server session"})
                         return
-                    result = approve_and_write(job, payload, **approval_context(job))
+                    action = approve_and_write if offer_action == "approve" else revoke_approval
+                    result = action(job, payload, **approval_context(job))
                     self.send_json(200, result)
                 return
             if self.path == "/api/syndicate/model":

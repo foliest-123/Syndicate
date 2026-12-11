@@ -85,6 +85,8 @@ class Step(BaseModel):
     settings: dict[str, Any] = Field(default_factory=dict)
     inputs: dict[str, Any] = Field(default_factory=dict)
     message: str = ""
+    # False keeps the configured model away from this block, so it uses its offline method.
+    use_model: bool = True
 
     @model_validator(mode="after")
     def _check(self) -> Step:
@@ -365,7 +367,7 @@ def run_usecase(
             ctx = BlockContext(
                 store=store,
                 graph=graph,
-                model=model,
+                model=model if step.use_model else None,
                 settings=settings,
                 dry_run=dry_run,
                 log=_prefixed(log, f"    {step.block}: "),

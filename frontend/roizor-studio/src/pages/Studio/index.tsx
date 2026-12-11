@@ -76,7 +76,7 @@ export default function StudioPage() {
 function Studio({ spec }: { spec: Spec }) {
   const banking = spec.area === "retail-banking";
   const api = useSyndicate(banking);
-  const [options, setOptions] = useState<BankingOptions>({ dataset: "data/out", useModel: false });
+  const [options, setOptions] = useState<BankingOptions>({ dataset: "data/out" });
   const [mode, setMode] = useState<Mode>("design");
   const [rail, setRail] = useState("blocks");
   const [validated, setValidated] = useState(false);
@@ -177,7 +177,7 @@ function Studio({ spec }: { spec: Spec }) {
     setValidated(true);
     setRunOpen(true);
     setRunTab("runs");
-    if (banking) void api.start(options.dataset, flow.graph, options.useModel);
+    if (banking) void api.start(options.dataset, flow.graph);
     else tests.start();
   };
 
@@ -312,7 +312,7 @@ function Studio({ spec }: { spec: Spec }) {
       )}
       {selectedNode && (
         <div className="dock__pane" hidden={right !== "step"}>
-          <PropertiesPanel key={selectedNode.id} flow={flow} node={selectedNode} onClose={() => flow.select(null)} runDetails={banking ? <BankingStepDetails api={api} stepId={selectedNode.id} /> : undefined} />
+          <PropertiesPanel key={selectedNode.id} flow={flow} node={selectedNode} onClose={() => flow.select(null)} runDetails={banking ? <BankingStepDetails api={api} node={selectedNode} onConfig={(key, value) => flow.setConfig(selectedNode.id, key, value)} /> : undefined} />
         </div>
       )}
       {assistantOpen && (
@@ -370,7 +370,7 @@ function Studio({ spec }: { spec: Spec }) {
       <div className="studio__frame">
       {banking && api.error && <div className="syndicate__notice" role="alert"><strong>Test run request failed:</strong> {api.error}</div>}
       {mode === "report" ? (
-        page(banking ? <BankingReport key={api.current?.id ?? "empty"} run={api.current} /> : <ReportView spec={spec} graph={flow.graph} live={live} onShowStep={showFix} />)
+        page(banking ? <div className="banking-studio__results"><BankingReport key={api.current?.id ?? "empty"} run={api.current} /></div> : <ReportView spec={spec} graph={flow.graph} live={live} onShowStep={showFix} />)
       ) : mode === "runs" ? (
         page(
           banking ? <div className="banking-studio__results"><BankingControls api={api} options={options} onOptions={setOptions} /><BankingStatus run={api.current} /><BankingRuns api={api} onStart={testRun} /></div> : <RunsView

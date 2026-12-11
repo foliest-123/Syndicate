@@ -98,7 +98,8 @@ def list_offers(job: dict[str, Any], *, latest: bool, busy: bool, offset: int, l
         rows.append({**copy.deepcopy(offer), "status": state.get("status", "pending"),
                      "approved": approved, "approved_version": state.get("decision_version") if approved else None,
                      "reviewer": state.get("reviewer"), "approved_at": state.get("approved_at"),
-                     "outbox_path": state.get("outbox_path"), "write_error": state.get("error")})
+                     "outbox_path": state.get("outbox_path"), "write_error": state.get("error"),
+                     "revoked_by": state.get("revoked_by"), "revoked_at": state.get("revoked_at")})
     metadata = source["metadata"] if source else {}
     return {"run_id": job["id"], "batch_version": frozen["batch_version"] if frozen else None,
             "can_approve": not reason, "reason": reason, "total": len(offers),
@@ -249,3 +250,51 @@ def approve_and_write(job: dict[str, Any], payload: dict[str, Any], *, latest: b
     atomic_write(audit_path, json.dumps(receipt, indent=2) + "\n")
     return {"written_customer_ids": written, "already_written_customer_ids": already_written,
             "failed": failed, "receipt_path": str(audit_path.relative_to(ROOT))}
+
+
+def revoke_approval(job: dict[str, Any], payload: dict[str, Any], *, latest: bool, busy: bool) -> dict[str, Any]:
+    """Remove approvals: delete each offer's unchanged outbox file and return it to pending.
+
+    Called under the API lock. Every selected file is checked before any is removed, and the
+    receipt naming the reviewer is written before the first deletion.
+    """
+    if set(payload) != {"reviewer", "customer_ids"}:
+        raise ValueError("Submit only reviewer and customer_ids")
+    reason = approval_reason(job, latest=latest, busy=busy)
+    if reason:
+        raise ApprovalConflict(reason)
+    reviewer, ids = payload["reviewer"], payload["customer_ids"]
+    if not isinstance(reviewer, str) or not reviewer.strip() or len(reviewer) > 254 or any(ord(c) < 32 for c in reviewer):
+        raise ValueError("Enter a valid reviewer name or email")
+    reviewer = reviewer.strip()
+    if not isinstance(ids, list) or not 1 <= len(ids) <= 1000 or len(set(map(str, ids))) != len(ids):
+        raise ValueError("Select between one and 1000 distinct approved offers")
+    states = job.setdefault("_offer_states", {})
+    folder = safe_outbox()
+    plan: list[tuple[str, dict[str, Any], Path | None]] = []
+    for cid in ids:
+        if not isinstance(cid, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", cid):
+            raise ValueError("Customer identifiers must be valid")
+        state = states.get(cid)
+        if not state or state.get("status") not in ("written", "write_failed", "approved_pending_write"):
+            raise ApprovalConflict(f"{cid} is not approved")
+        path = folder / Path(state["outbox_path"]).name if state.get("outbox_path") else None
+        if path is not None and path.exists():
+            if path.is_symlink() or path.resolve().parent != folder.resolve():
+                raise ApprovalConflict("Refusing a redirected outbox file")
+            if state.get("status") == "written" and hashlib.sha256(path.read_bytes()).hexdigest() != state.get("file_digest"):
+                raise ApprovalConflict(f"The outbox file for {cid} changed after approval; it was not removed")
+        plan.append((cid, state, path))
+    now = datetime.now(UTC).isoformat()
+    action_id = uuid.uuid4().hex
+    audit_path = ROOT / "runs" / "studio" / job["id"] / "approvals" / f"{action_id}.json"
+    receipt: dict[str, Any] = {"id": action_id, "run_id": job["id"], "action": "revoke", "reviewer": reviewer,
+                               "revoked_at": now, "offers": [{"customer_id": cid, "approved_by": state.get("reviewer"),
+                                                              "decision_version": state.get("decision_version")}
+                                                             for cid, state, _ in plan]}
+    atomic_write(audit_path, json.dumps(receipt, indent=2) + "\n")
+    for cid, _, path in plan:
+        if path is not None:
+            path.unlink(missing_ok=True)
+        states[cid] = {"status": "pending", "revoked_by": reviewer, "revoked_at": now}
+    return {"revoked_customer_ids": [cid for cid, _, _ in plan], "receipt_path": str(audit_path.relative_to(ROOT))}
