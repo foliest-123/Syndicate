@@ -193,7 +193,43 @@ const sb = (id: string, name: string, type: SubjectBlockType, description: strin
 
 export const industry = "Retail";
 
+/** Banking domains offered alongside the existing business areas. */
+export const bankingArea: BusinessArea = {
+  id: "retail-banking",
+  name: "Retail Banking",
+  icon: LandmarkIcon,
+  approverRole: "Credit officer",
+  breakdowns: ["customer", "employment type", "score band", "decision"],
+  subjectAreas: [
+    {
+      id: "banking-transactions", name: "Customer accounts & transactions", icon: WalletIcon,
+      goldTables: ["raw.customers", "raw.accounts", "raw.transactions", "raw.employers", "clean.transactions"],
+      kpis: ["Net monthly income", "Salary months (12 months)", "Income swing flag"],
+      blocks: [sb("validate_data", "Validate banking data", "check", "Validate schemas, references, history and supplied policy"), sb("categorise_transactions", "Categorise transactions", "aggregate", "Create clean.transactions using rules or configured model access")],
+    },
+    {
+      id: "banking-affordability", name: "Income, savings & affordability", icon: GaugeIcon,
+      goldTables: ["clean.transactions", "raw.accounts", "raw.bureau_loans", "raw.bureau_summary", "kpi.customer"],
+      kpis: ["Net monthly income", "Existing obligations", "Savings rise months", "Savings change (12 months)", "Qualifying rent months (12 months)"],
+      blocks: [sb("compute_kpis", "Calculate customer KPIs", "aggregate", "Build evidence-backed metrics in kpi.customer")],
+    },
+    {
+      id: "banking-intent", name: "Home-loan intent & relationships", icon: UsersIcon,
+      goldTables: ["kpi.customer", "clean.transactions", "raw.accounts", "raw.bureau_loans"],
+      kpis: ["Property payments (6 months)", "Loan ending flag", "Existing bank mortgage"],
+      blocks: [sb("detect_intent", "Detect home-loan intent", "check", "Apply home-loan intent signals and mortgage exclusion"), sb("build_graph", "Build customer graph", "aggregate", "Link customers, joint holders, accounts, employers and loans")],
+    },
+    {
+      id: "banking-credit", name: "Credit policy & officer approval", icon: CreditCardIcon,
+      goldTables: ["kpi.customer", "raw.bureau_summary", "raw.bureau_loans"],
+      kpis: ["Score band", "Defaults (24 months)", "Maximum offer amount", "Offer rate band"],
+      blocks: [sb("pre_underwrite", "Pre-underwrite customers", "ai", "Produce no_offer, refer or offer with policy clauses and evidence"), sb("policy_guard", "Check credit policy", "check", "Independently validate decisions"), sb("approval_gate", "Prepare officer review", "approval", "Prepare offer batches and referral explanations for the credit officer"), sb("send_offer", "Prepare approved offers", "deliver", "Write approved offers only when enabled and approved")],
+    },
+  ],
+};
+
 export const businessAreas: BusinessArea[] = [
+  bankingArea,
   {
     id: "marketing",
     name: "Marketing",

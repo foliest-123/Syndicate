@@ -13,12 +13,12 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from contract.block import Block, BlockContext, BlockResult
-from contract.model import ModelError
+from contract.model import ModelError, ModelOutputError
 from contract.scoring import Evidence
 
 from .categories import DEFINITIONS, Category, allowed
 from .constants import *
-from .rules import RuleMatch, classify, normalise
+from .rules import RuleMatch, classify, normalise, trusted_description
 
 
 class LabelCategory(BaseModel):
@@ -42,6 +42,9 @@ class CategoriseTransactionsSettings(BaseModel):
     mode: Literal["rules_only", "model_only", "hybrid"] = "hybrid"
     confidence_threshold: float = Field(default=0.8, ge=0, le=1)
     batch_size: int = Field(default=50, ge=1, le=200)
+    max_output_tokens: int = Field(
+        default=DEFAULT_MODEL_MAX_OUTPUT_TOKENS, ge=1024, le=65536
+    )
 
 
 class Transaction(BaseModel):
@@ -176,7 +179,7 @@ class CategoriseTransactions(
     def run(
         self, inputs: CategoriseTransactionsInput, ctx: BlockContext
     ) -> BlockResult[CategoriseTransactionsOutput]:
-
+        
         settings = CategoriseTransactionsSettings.model_validate(ctx.settings)
         started = perf_counter()
         model_call_start = len(ctx.model.calls) if ctx.model else 0
@@ -293,6 +296,11 @@ class CategoriseTransactions(
     ]:
         """Identify transfers, group transactions and assign categories."""
 
+        if settings.mode == "hybrid" and ctx.model is None:
+            ctx.note(
+                "Hybrid mode has no configured model; uncertain contexts use "
+                "logged rule fallbacks. Accuracy is not verified."
+            )
         employer_patterns = []
 
         for employer_name in employer_names:
@@ -560,7 +568,7 @@ class CategoriseTransactions(
         transaction_payload = [
             {
                 "item_id": item_id,
-                "description": signature[0],
+                "description": trusted_description(signature[0]),
                 "direction": signature[1],
                 "verified_shared_account_transfer": signature[2],
             }
@@ -572,6 +580,11 @@ class CategoriseTransactions(
             definitions=json.dumps(DEFINITIONS),
         )
 
+        model_call_start = len(model.calls)
+        ctx.note(
+            f"Categorisation model batch: {len(batch)} contexts; "
+            f"max_output_tokens={settings.max_output_tokens}"
+        )
         try:
             response = model.complete(
                 [
@@ -589,7 +602,7 @@ class CategoriseTransactions(
                     },
                 ],
                 schema=BatchLabels,
-                max_tokens=max(1000, len(batch) * 90),
+                max_tokens=settings.max_output_tokens,
                 purpose=f"categorise_transactions:{settings.mode}",
             )
 
@@ -625,6 +638,16 @@ class CategoriseTransactions(
                 f"Categorisation model failure "
                 f"({type(error).__name__}); batch uses fallback"
             )
-            print("error", error)
+            if isinstance(error, ModelOutputError):
+                output_counts = [
+                    call.output_tokens for call in model.calls[model_call_start:]
+                ]
+                ctx.note(
+                    "No valid JSON after the model adapter's repair. "
+                    f"Output token counts={output_counts}; "
+                    f"request limit={settings.max_output_tokens}. "
+                    "If the limit is reached, increase max_output_tokens or "
+                    "reduce batch_size. No raw model response is logged here."
+                )
 
         return category_assignments

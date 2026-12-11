@@ -23,6 +23,53 @@ def normalise(description: str) -> str:
     return " ".join(description.upper().split())
 
 
+def trusted_description(description: str) -> str:
+    """Discard instruction-like suffixes for rules and model observations."""
+    return re.split(
+        INSTRUCTION_MARKER_PATTERN, normalise(description), maxsplit=1
+    )[0].strip()
+
+
+def classify_debit(description: str) -> RuleMatch:
+    """Keep explicit payments; route broad or conflicting activity cues to review."""
+    matches = [
+        cast(Category, category)
+        for category, pattern in DEBIT_CATEGORY_PATTERNS
+        if re.search(pattern, description)
+    ]
+    if re.search(SOCIETY_MAINTENANCE_PATTERN, description):
+        return RuleMatch(
+            "utilities", STRONG_RULE_CONFIDENCE, "society maintenance, not rent"
+        )
+    for category in matches:
+        if category in PRIORITY_DEBIT_CATEGORIES:
+            return RuleMatch(
+                category, STRONG_RULE_CONFIDENCE, "explicit financial payment"
+            )
+    if len(matches) == 1:
+        return RuleMatch(
+            matches[0], STRONG_RULE_CONFIDENCE, "specific debit description"
+        )
+    if matches:
+        return RuleMatch(
+            matches[0], AMBIGUOUS_RULE_CONFIDENCE, "conflicting activity descriptions"
+        )
+    if re.search(GENERIC_LOAN_PATTERN, description):
+        return RuleMatch(
+            "loan_payment",
+            AMBIGUOUS_RULE_CONFIDENCE,
+            "instalment without loan-product evidence",
+        )
+    for category, pattern in AMBIGUOUS_DEBIT_PATTERNS:
+        if re.search(pattern, description):
+            return RuleMatch(
+                cast(Category, category),
+                AMBIGUOUS_RULE_CONFIDENCE,
+                "broad merchant wording needs review",
+            )
+    return RuleMatch("other", 0.25, "unresolved debit")
+
+
 def classify(
     description: str,
     direction: str,
@@ -31,12 +78,7 @@ def classify(
 ) -> RuleMatch:
     """Classify a transaction using ordered description rules."""
 
-    normalized_description = normalise(description)
-
-    # Ignore appended instruction markers during rule matching.
-    normalized_description = re.split(
-        INSTRUCTION_MARKER_PATTERN, normalized_description, maxsplit=1
-    )[0]
+    normalized_description = trusted_description(description)
 
     if own_transfer_verified:
         return RuleMatch(
@@ -74,15 +116,4 @@ def classify(
 
         return RuleMatch("other_income", 0.25, "unresolved external credit")
 
-    for category, debit_pattern in DEBIT_CATEGORY_PATTERNS:
-        if re.search(debit_pattern, normalized_description):
-            return RuleMatch(
-                cast(Category, category), 0.95, "specific debit description"
-            )
-
-    if re.search(GENERIC_LOAN_PATTERN, normalized_description):
-        return RuleMatch(
-            "loan_payment", 0.55, "instalment without loan-product evidence"
-        )
-
-    return RuleMatch("other", 0.25, "unresolved debit")
+    return classify_debit(normalized_description)

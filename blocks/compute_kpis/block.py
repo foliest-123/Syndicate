@@ -198,7 +198,10 @@ class ComputeKpis(Block[ComputeKpisInput, ComputeKpisOutput]):
             if transaction_account is None:
                 raise ValueError("Transaction references an unknown account")
 
-            if row.date < transaction_account.opened_on or row.date > metadata.as_of_date:
+            if (
+                row.date < transaction_account.opened_on
+                or row.date > metadata.as_of_date
+            ):
                 raise ValueError(
                     "Transaction falls outside account opening / decision dates"
                 )

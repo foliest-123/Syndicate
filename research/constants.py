@@ -10,6 +10,13 @@ MIN_CATEGORY_ACCURACY = 0.90
 MIN_PLANTED_ACCURACY = 0.85
 MAX_NO_INTENT_OFFER_RATE = 0.02
 OFFER_AMOUNT_TOLERANCE = "0.05"
+JUDGE_METRIC_NAMES = (
+    "Categorisation accuracy",
+    "Planted decision match",
+    "Unsafe offers among planted customers",
+    "Offer rate among customers without intent",
+    "Every decision cites existing policy clauses",
+)
 DECISIONS = ("offer", "refer", "no_offer")
 RATE_BANDS = (1, 2, 3)
 PLANTED_TAGS = (

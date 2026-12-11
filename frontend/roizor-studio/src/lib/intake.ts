@@ -70,6 +70,7 @@ export function draftFromText(text: string): { kind: KindId; area: string | null
         ? "decision"
         : "analytics";
   const area =
+    (has(q, /\b(banking|bank|home[ -]?loan|mortgage|underwrit|bureau|syndicate)/) && "retail-banking") ||
     (has(q, /\b(campaign|roas|cac|ad spend|marketing|email|open rate|bounce|traffic|loyalty|social|promo)/) && "marketing") ||
     (has(q, /\b(stock|sell-?through|cover|transfer|markdown|merchandis|assortment)/) && "merchandising") ||
     (has(q, /\b(margin|p&l|finance|revenue|payment|budget variance)/) && "finance") ||
@@ -137,11 +138,12 @@ const edge = (from: FlowNode, to: FlowNode, port: FlowEdge["port"] = "out"): Flo
 
 /** The flow a new use case opens with, from its spec: the trigger, and where its results go. A kind that changes
  *  a target system also gets its approval and its write step, since nothing is written without one */
-export function starterGraph(spec: Pick<Spec, "kind" | "values">): Graph {
+export function starterGraph(spec: Pick<Spec, "kind" | "values"> & Partial<Pick<Spec, "area">>): Graph {
   const v = spec.values;
   const str = (k: string) => (typeof v[k] === "string" ? (v[k] as string) : "");
   const list = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
   const trigger = node("trigger", 0, 40, { when: str("frequency") || str("cadence") || null });
+  if (spec.area === "retail-banking") return { nodes: [trigger], edges: [] };
   if (!kindOf(spec.kind).changesSystem) {
     const channel = str("channel");
     const out =

@@ -167,8 +167,8 @@ class DetectIntent(Block[DetectIntentInput, DetectIntentOutput]):
 
         kpi_by_customer: dict[str, dict[str, object]] = {}
         for row in ctx.store.query(
-            "SELECT customer_id, net_monthly_income, savings_rises_12m, "
-            "savings_growth_12m, rent_min_12m, rent_months_ge_25pct, "
+            "SELECT customer_id, net_monthly_income, savings_rise_months, "
+            "savings_delta_12m, rent_months_ok_12, "
             "property_count_6m, loan_ending_flag, has_bank_mortgage "
             "FROM kpi.customer"
         ):
@@ -235,10 +235,9 @@ class DetectIntent(Block[DetectIntentInput, DetectIntentOutput]):
                 customer_txns.extend(evidence_txns_by_account.get(aid, []))
 
             nmi = _to_float(kpi_row.get("net_monthly_income"))
-            savings_rises = _to_int(kpi_row.get("savings_rises_12m"))
-            savings_growth = _to_float(kpi_row.get("savings_growth_12m"))
-            rent_months_ge_25pct = _to_int(kpi_row.get("rent_months_ge_25pct"))
-            rent_min = _to_float(kpi_row.get("rent_min_12m"))
+            savings_rises = _to_int(kpi_row.get("savings_rise_months"))
+            savings_growth = _to_float(kpi_row.get("savings_delta_12m"))
+            rent_months_ok_12 = _to_int(kpi_row.get("rent_months_ok_12"))
             property_count = _to_int(kpi_row.get("property_count_6m"))
             kpi_loan_ending = bool(kpi_row.get("loan_ending_flag"))
             kpi_bank_mortgage = bool(kpi_row.get("has_bank_mortgage"))
@@ -251,7 +250,7 @@ class DetectIntent(Block[DetectIntentInput, DetectIntentOutput]):
             )
 
             # 2. Rent signal
-            rent_fired = nmi > 0 and rent_months_ge_25pct >= RENT_WINDOW_MONTHS
+            rent_fired = nmi > 0 and rent_months_ok_12 >= RENT_WINDOW_MONTHS
 
             # 3. External home-loan ending signal
             qualifying_loans: list[tuple[str, str, str, str]] = []
@@ -367,7 +366,7 @@ class DetectIntent(Block[DetectIntentInput, DetectIntentOutput]):
                         seen_evidence,
                         "customers.csv",
                         cid,
-                        f"12m monthly rent minimum={rent_min:.2f} >= 25% of NMI ({nmi:.2f})",
+                        f"rent meets 25% of NMI ({nmi:.2f}) in {rent_months_ok_12}/12 months",
                     )
 
             if loan_ending_fired:

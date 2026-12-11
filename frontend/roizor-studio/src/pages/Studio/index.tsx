@@ -31,6 +31,8 @@ import { ScopeContext, kpisOf, scopeOf, templateGraph } from "@/lib/intake";
 import { setSpec, useUseCase, type Spec } from "@/lib/spec";
 import type { Template } from "@/data/taxonomy";
 import { useTestRuns } from "@/lib/useTestRuns";
+import { useSyndicate } from "@/lib/useSyndicate";
+import { BankingControls, BankingReport, BankingRuns, BankingStatus, BankingStepDetails, type BankingOptions } from "@/components/studio/BankingPanels";
 
 /** Panel widths in px (library includes its 48px rail), as % of the row the first time the screen opens.
  *  They start slim; drag the line between panes to widen them. */
@@ -72,6 +74,9 @@ export default function StudioPage() {
 }
 
 function Studio({ spec }: { spec: Spec }) {
+  const banking = spec.area === "retail-banking";
+  const api = useSyndicate(banking);
+  const [options, setOptions] = useState<BankingOptions>({ dataset: "data/out", useModel: false });
   const [mode, setMode] = useState<Mode>("design");
   const [rail, setRail] = useState("blocks");
   const [validated, setValidated] = useState(false);
@@ -115,12 +120,25 @@ function Studio({ spec }: { spec: Spec }) {
     if (t.area === spec.area) setSpec((s) => ({ ...s, subjects: t.subjectAreas.slice(0, 1), subjectsPicked: true }));
   };
   const tests = useTestRuns(flow.graph);
+  useEffect(() => {
+    const choices = api.workflow?.datasets;
+    if (choices?.length && !choices.includes(options.dataset)) setOptions((o) => ({ ...o, dataset: choices[0] }));
+  }, [api.workflow, options.dataset]);
   const runState: Record<string, RunState> = {};
   const runMs: Record<string, number> = {};
   for (const [id, s] of Object.entries(tests.stepState)) {
+    if (banking) break;
     if (s.status === "queued") continue;
     runState[id] = s.status;
     if (s.status === "done" && s.ms != null) runMs[id] = s.ms;
+  }
+  if (banking) {
+    for (const step of api.current?.steps ?? []) {
+      if (step.status === "ok") runState[step.id] = "done";
+      else if (step.status === "failed" || step.status === "denied") runState[step.id] = "failed";
+      else if (step.status === "pending" || step.status === "skipped") runState[step.id] = step.status;
+      if (step.seconds != null) runMs[step.id] = step.seconds * 1000;
+    }
   }
   const selectedNode = flow.graph.nodes.find((n) => n.id === flow.selected) ?? null;
   // Picking a step shows its properties – but a step the Assistant just added keeps you in the Assistant
@@ -154,12 +172,13 @@ function Studio({ spec }: { spec: Spec }) {
     if (first) flow.select(first.id);
   };
 
-  /** Test run: open the run panel on its Runs tab and walk the steps with sample data (src/lib/useTestRuns.ts) */
+  /** Banking submits the current canvas; other areas keep the prototype simulation. */
   const testRun = () => {
     setValidated(true);
     setRunOpen(true);
     setRunTab("runs");
-    tests.start();
+    if (banking) void api.start(options.dataset, flow.graph, options.useModel);
+    else tests.start();
   };
 
   /** Go to whatever fixes something: a step on the canvas, a spec field ("spec:kpis" opens the Outline tab), the
@@ -235,6 +254,7 @@ function Studio({ spec }: { spec: Spec }) {
         testRun();
         return true;
       case "golive":
+        if (banking) return false;
         if (blockersOf(flow.graph, useCase.owner, spec).length) return false;
         goLive();
         return true;
@@ -292,7 +312,7 @@ function Studio({ spec }: { spec: Spec }) {
       )}
       {selectedNode && (
         <div className="dock__pane" hidden={right !== "step"}>
-          <PropertiesPanel key={selectedNode.id} flow={flow} node={selectedNode} onClose={() => flow.select(null)} />
+          <PropertiesPanel key={selectedNode.id} flow={flow} node={selectedNode} onClose={() => flow.select(null)} runDetails={banking ? <BankingStepDetails api={api} stepId={selectedNode.id} /> : undefined} />
         </div>
       )}
       {assistantOpen && (
@@ -331,8 +351,9 @@ function Studio({ spec }: { spec: Spec }) {
 
   return (
     <ScopeContext.Provider value={scope}>
-    <div className="studio">
+    <div className={banking ? "studio syndicate" : "studio"}>
       <TopBar
+        banking={banking}
         mode={mode}
         onModeChange={setMode}
         title={useCase.title}
@@ -347,11 +368,12 @@ function Studio({ spec }: { spec: Spec }) {
         onAssistant={() => (onCanvas ? toggleAssistant() : assistantOpen ? setAssistantOpen(false) : (setAssistantOpen(true), setRightTab("assistant")))}
       />
       <div className="studio__frame">
+      {banking && api.error && <div className="syndicate__notice" role="alert"><strong>Test run request failed:</strong> {api.error}</div>}
       {mode === "report" ? (
-        page(<ReportView spec={spec} graph={flow.graph} live={live} onShowStep={showFix} />)
+        page(banking ? <BankingReport key={api.current?.id ?? "empty"} run={api.current} /> : <ReportView spec={spec} graph={flow.graph} live={live} onShowStep={showFix} />)
       ) : mode === "runs" ? (
         page(
-          <RunsView
+          banking ? <div className="banking-studio__results"><BankingControls api={api} options={options} onOptions={setOptions} /><BankingStatus run={api.current} /><BankingRuns api={api} onStart={testRun} /></div> : <RunsView
             spec={spec}
             graph={flow.graph}
             runs={tests.runs}
@@ -364,7 +386,7 @@ function Studio({ spec }: { spec: Spec }) {
         )
       ) : mode === "manage" ? (
         page(
-          <ManageView
+          banking ? <section className="syndicate__panel"><h2>Banking workflow</h2><p>Add, connect and configure banking blocks in Design. Test run executes the connected canvas as an unattended dry run. Officer approval remains pending and no offers are sent.</p><BankingControls api={api} options={options} onOptions={setOptions} /></section> : <ManageView
             spec={spec}
             graph={flow.graph}
             owner={useCase.owner}
@@ -418,12 +440,13 @@ function Studio({ spec }: { spec: Spec }) {
             <ResizablePanel key="canvas" id={runOpen ? "canvas-short" : "canvas-tall"} minSize={30}>
               <section className="canvas" aria-label="Flow">
                 <Canvas
+                  actualRun={banking}
                   flow={flow}
                   run={runState}
                   runMs={runMs}
                   checks={checks}
-                  simulated={tests.tested}
-                  simulating={tests.running}
+                  simulated={banking ? false : tests.tested}
+                  simulating={banking ? api.running || api.starting : tests.running}
                   onValidate={validate}
                   onSimulate={testRun}
                   onTemplate={loadTemplate}
@@ -434,7 +457,7 @@ function Studio({ spec }: { spec: Spec }) {
             {runOpen && (
               <ResizablePanel id="runs" defaultSize={36} minSize={20} maxSize={70}>
                 <aside className="surface dock--bottom" aria-label="Test runs">
-                  <RunPanel
+                  {banking ? <div className="banking-studio__results"><BankingControls api={api} options={options} onOptions={setOptions} /><BankingStatus run={api.current} /><BankingRuns api={api} onStart={testRun} /></div> : <RunPanel
                     graph={flow.graph}
                     title={useCase.title}
                     spec={spec}
@@ -445,7 +468,7 @@ function Studio({ spec }: { spec: Spec }) {
                     onClose={() => setRunOpen(false)}
                     tab={runTab}
                     onTab={setRunTab}
-                  />
+                  />}
                 </aside>
               </ResizablePanel>
             )}
@@ -466,3 +489,4 @@ function Studio({ spec }: { spec: Spec }) {
     </ScopeContext.Provider>
   );
 }
+

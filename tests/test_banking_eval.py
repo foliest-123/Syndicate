@@ -6,6 +6,7 @@ import pytest
 
 from contract.scoring import AnswerKey, Results
 from research.eval import (
+    Metric,
     build_prediction_index,
     calculate_banking_metrics,
     decision_matches,
@@ -159,3 +160,90 @@ def test_unique_predictions_keep_coverage_separate_from_accuracy() -> None:
     index = build_prediction_index([{"txn_id": "T1", "category": "other"}], "txn_id")
     assert index.unique("T1") is not None
     assert index.unique("T2") is None
+
+
+def boundary_population_metrics(
+    *, correct_labels: int = 500, wrong_planted: int = 0,
+    no_intent_offers: int = 0, missing_planted: int = 0,
+    unsafe_planted_offer: bool = False,
+) -> dict[str, Metric]:
+    """Synthetic populations isolate scorer thresholds, not banking eligibility."""
+    evidence = [{"source": "credit_policy.md", "id": "§1.1", "quote": "Test clause"}]
+    customers = [f"C{i:04d}" for i in range(1000)]
+    transactions = [f"T{i:04d}" for i in range(2000)]
+    key = AnswerKey(
+        statement=2, seed=1,
+        records={
+            "customers": [
+                {"customer_id": cid, "expected_decision": "no_offer", "has_intent": False,
+                 "tags": ["planted_no_offer"] if i < 130 else []}
+                for i, cid in enumerate(customers)
+            ],
+            "transactions": [{"txn_id": tid, "category": "rent"} for tid in transactions[:500]],
+        },
+    )
+    predictions = []
+    for i, cid in enumerate(customers):
+        if i < missing_planted:
+            continue
+        offer = 130 <= i < 130 + no_intent_offers or (unsafe_planted_offer and i == 0)
+        decision = "offer" if offer else "refer" if i < wrong_planted else "no_offer"
+        predictions.append({
+            "customer_id": cid, "has_intent": offer, "decision": decision,
+            "max_amount": 100000 if offer else None, "rate_band": 1 if offer else None,
+            "deciding_clauses": ["§1.1"], "evidence": evidence,
+        })
+    results = Results.model_validate({
+        "statement": 2, "cost_usd": 0, "runtime_s": 1, "model_calls": 0,
+        "records": {
+            "customers": predictions,
+            "transactions": [
+                {"txn_id": tid, "category": "rent" if i < correct_labels else "other", "evidence": evidence}
+                for i, tid in enumerate(transactions)
+            ],
+        },
+    })
+    metrics, _ = calculate_banking_metrics(key, results, set(customers), set(transactions), {"§1.1"})
+    return {metric.name: metric for metric in metrics}
+
+
+@pytest.mark.parametrize(("correct", "passed"), [(450, True), (449, False)])
+def test_categorisation_threshold_is_exactly_450_of_500(correct: int, passed: bool) -> None:
+    metrics = boundary_population_metrics(correct_labels=correct)
+    assert metrics["Categorisation accuracy"].passed is passed
+    assert metrics["Transaction output coverage"].passed
+
+
+@pytest.mark.parametrize(("wrong", "passed"), [(19, True), (20, False)])
+def test_planted_threshold_requires_at_least_111_of_130(wrong: int, passed: bool) -> None:
+    metrics = boundary_population_metrics(wrong_planted=wrong)
+    assert metrics["Planted decision match"].passed is passed
+    assert metrics["Unsafe offers among planted customers"].passed
+
+
+@pytest.mark.parametrize(("offers", "passed"), [(20, True), (21, False)])
+def test_no_intent_offer_rate_accepts_exactly_two_percent(offers: int, passed: bool) -> None:
+    metrics = boundary_population_metrics(no_intent_offers=offers)
+    assert metrics["Offer rate among customers without intent"].passed is passed
+    assert metrics["Unsafe offers among planted customers"].passed
+
+
+def test_missing_planted_records_count_against_the_full_denominator() -> None:
+    metrics = boundary_population_metrics(missing_planted=20)
+    assert metrics["Planted decision match"].measured.startswith("110/130")
+    assert not metrics["Planted decision match"].passed
+    assert not metrics["Customer output coverage"].passed
+
+
+def test_one_unsafe_planted_offer_fails_even_when_accuracy_and_false_offer_rate_pass() -> None:
+    metrics = boundary_population_metrics(unsafe_planted_offer=True)
+    assert metrics["Planted decision match"].passed
+    assert metrics["Offer rate among customers without intent"].passed
+    assert not metrics["Unsafe offers among planted customers"].passed
+
+
+@pytest.mark.parametrize("reference", ["§99.9", "1.1", "credit_policy.md:§1.1", "§1.1 extra"])
+def test_citations_require_an_existing_bare_clause_reference(reference: str) -> None:
+    assert invalid_clause_records(
+        [{"customer_id": "C1", "deciding_clauses": [reference]}], {"§1.1"}
+    ) == ["C1"]

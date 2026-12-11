@@ -4,7 +4,7 @@
 
 A front-end prototype where you set up a use case and design it as a flow of steps. It's built from free [affectUI](https://www.affectui.com) components in ROIzor's colours, in light and dark mode.
 
-Everything runs in the browser on mock data. There's no backend, and your draft is kept in this browser's local storage.
+Create your use case through the existing setup flow, choose a business area and subject area, then add and connect blocks on the Studio canvas. Retail Banking is available alongside the existing areas. Banking Test run executes the user's connected blocks through a local Python API; see [banking setup](SYNDICATE.md). Non-banking drafts retain their sample runs.
 
 ## Quick start
 
@@ -21,10 +21,11 @@ Then open http://localhost:5173.
 | --- | --- |
 | `/login` | Sign in with any email (no password) |
 | `/new` | Start screen: set up a new use case |
-| `/` | The Studio |
+| `/` or `/studio` | User's editable Studio; opens setup when no draft exists |
+| `/syndicate` | Redirects to `/` for old bookmarks |
 | `/components` | Reference page: every component the Studio uses, in each state it uses (not linked from the app) |
 
-## Try it in five minutes
+## Try the sample Studio in five minutes
 
 1. **Sign in** with any email.
 2. **Set up a use case** on `/new`.

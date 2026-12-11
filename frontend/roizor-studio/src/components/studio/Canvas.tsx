@@ -143,6 +143,7 @@ export type Checks = { waiting: number; text: string } | null;
 
 export type CanvasProps = {
   flow: Flow;
+  actualRun?: boolean;
   /** Each step's state in the latest test run */
   run?: Record<string, RunState>;
   /** How long each finished step took in it, in ms */
@@ -157,7 +158,7 @@ export type CanvasProps = {
 };
 
 /** The canvas: summary chips on top, the flow, the minimap and the toolbar floating over it */
-export function Canvas({ flow, run = {}, runMs = {}, checks = null, simulated, onValidate, onSimulate, simulating, onTemplate }: CanvasProps) {
+export function Canvas({ flow, actualRun = false, run = {}, runMs = {}, checks = null, simulated, onValidate, onSimulate, simulating, onTemplate }: CanvasProps) {
   const { graph, selected } = flow;
   const { stages: stageNames, needed: specNeeded, kind: scopeKind } = useScope();
   const kindChanges = scopeKind.changesSystem;
@@ -758,6 +759,7 @@ export function Canvas({ flow, run = {}, runMs = {}, checks = null, simulated, o
 
       <ShortcutsButton />
       <CanvasToolbar
+        actualRun={actualRun}
         zoom={view.z}
         minZoom={MIN_Z}
         maxZoom={MAX_Z}

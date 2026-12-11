@@ -1,50 +1,477 @@
-"""Run your use case unattended, write results.json, score it, write scorecard.md.
+"""Run unattended inference, then score the Retail Banking pass-test metrics.
 
-    make eval DATA_DIR=data/out     runs: python -m research.eval --data-dir data/out
+    make eval DATA_DIR=data/out
 
-1. Runs usecase/usecase.yaml unattended on DATA_DIR: a dry run, approval steps
-   recorded as "pending approval", no input, no outbox writes. The runner writes
-   research/results.json from the `results:` mapping in usecase.yaml.
-2. Scores results.json against DATA_DIR/_key/answer_key.json with
-   contract/scoring.py and writes research/scorecard.md.
-
-Judges run this on other teams' data dirs and score results.json with their own
-scorer, so read everything from --data-dir and make results.json right. The
-generic measures below work for any statement; add your own under TODO.
-See examples/sample_reviews/research/eval.py for a complete one.
-
-Exits with code 1 when the run failed (missing data dir, or a failed step). A
-failed step still leaves a results.json marked "complete": false.
+Only this evaluation layer reads the answer key, after inference has finished.
+Without a key, predictions and a cost/runtime report are still produced. Metric
+failures are reported as FAIL; process failure or invalid scoring inputs exits 1.
+No city-shuffle tests or technique experiments are executed by this evaluator.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
+import re
+from collections import Counter, defaultdict
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import Any
 
 from contract.scoring import (
-    accuracy,
+    AnswerKey,
+    Results,
     as_dicts,
-    evidence_rate,
-    join,
     key_path,
     load_key,
     load_results,
 )
 from usecase.run import ROOT, run_usecase
 
-USECASE = ROOT / "usecase" / "usecase.yaml"
-RESULTS = ROOT / "research" / "results.json"
-SCORECARD = ROOT / "research" / "scorecard.md"
+from . import constants as const
 
-# Id fields per record type: the ones your statement page names under "Answer key"
-# (for example {"deductions": ["deduction_id"]}). Records are paired on these, the
-# same way the judges' scorer pairs them. A record type missing here is not scored.
-ID_FIELDS: dict[str, list[str]] = {
-    "customers": ["customer_id"],
-    "transactions": ["txn_id"],
-}
+# Retain the documented evaluator symbol for consumers; values live in constants.
+ID_FIELDS = const.ID_FIELDS
+USECASE = ROOT / const.USECASE_PATH
+RESULTS = ROOT / const.RESULTS_PATH
+SCORECARD = ROOT / const.SCORECARD_PATH
+Record = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Metric:
+    name: str
+    measured: str
+    requirement: str
+    passed: bool
+
+
+@dataclass
+class PredictionIndex:
+    groups: dict[str, list[Record]]
+    invalid_ids: int
+
+    def unique(self, record_id: str) -> Record | None:
+        records = self.groups.get(record_id, [])
+        # Conflicting/duplicate predictions cannot silently become correct.
+        return records[0] if len(records) == 1 else None
+
+    def contains_offer(self, record_id: str) -> bool:
+        return any(
+            row.get("decision") == "offer" for row in self.groups.get(record_id, [])
+        )
+
+
+def build_prediction_index(records: list[Record], id_field: str) -> PredictionIndex:
+    groups: dict[str, list[Record]] = defaultdict(list)
+    invalid = 0
+    for record in records:
+        record_id = record.get(id_field)
+        if not isinstance(record_id, str) or not record_id.strip():
+            invalid += 1
+        else:
+            groups[record_id].append(record)
+    return PredictionIndex(dict(groups), invalid)
+
+
+def read_public_ids(path: Path, field: str) -> set[str]:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        if field not in (reader.fieldnames or []):
+            raise ValueError(f"{path.name}: missing {field} column")
+        ids = [row[field] for row in reader]
+    if any(not value or not value.strip() for value in ids) or len(set(ids)) != len(
+        ids
+    ):
+        raise ValueError(f"{path.name}: duplicate or empty {field}")
+    return set(ids)
+
+
+def normalise_customer_key(records: list[Record]) -> tuple[list[Record], int]:
+    """Prefer binding expected_decision; support the existing generator's legacy field."""
+    normalised = []
+    legacy = 0
+    for row in records:
+        record = dict(row)
+        decision = record.get("expected_decision")
+        if decision is None:
+            decision = record.get("decision")
+            legacy += 1
+        elif "decision" in record and record["decision"] != decision:
+            raise ValueError(
+                "Answer key has conflicting decision and expected_decision"
+            )
+        if (
+            decision not in const.DECISIONS
+            or type(record.get("has_intent")) is not bool
+        ):
+            raise ValueError(
+                "Customer answer key has an invalid decision or has_intent"
+            )
+        tags = record.get("tags", [])
+        if not isinstance(tags, list) or any(not isinstance(tag, str) for tag in tags):
+            raise ValueError("Customer answer-key tags must be a list of strings")
+        record["expected_decision"] = decision
+        normalised.append(record)
+    return normalised, legacy
+
+
+def parse_money(value: object) -> Decimal | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        return None
+    return number if number.is_finite() else None
+
+
+def decision_matches(expected: Record, predicted: Record | None) -> bool:
+    """An offer matches only when decision, whole-rupee amount and rate band match."""
+    outcome = expected["expected_decision"]
+    if predicted is None or predicted.get("decision") != outcome:
+        return False
+    if outcome != "offer":
+        return True
+    amount = parse_money(predicted.get("max_amount"))
+    target = parse_money(expected.get("max_amount"))
+    if target is None or target <= 0:
+        raise ValueError("Answer-key offer needs a positive max_amount")
+    band = predicted.get("rate_band")
+    return (
+        amount is not None
+        and amount > 0
+        and amount == amount.to_integral_value()
+        and abs(amount - target) <= target * Decimal(const.OFFER_AMOUNT_TOLERANCE)
+        and type(band) is int
+        and band in const.RATE_BANDS
+        and band == expected.get("rate_band")
+    )
+
+
+def read_policy_references(data_dir: Path) -> set[str]:
+    for relative in const.POLICY_PATHS:
+        path = data_dir / relative
+        if path.is_file():
+            refs = re.findall(
+                const.CLAUSE_DEFINITION_PATTERN, path.read_text(encoding="utf-8")
+            )
+            if not refs or len(refs) != len(set(refs)):
+                raise ValueError(
+                    "Supplied policy has missing or duplicate numbered clause IDs"
+                )
+            return set(refs)
+    raise ValueError("No supplied credit_policy.md available for citation scoring")
+
+
+def invalid_clause_records(customers: list[Record], policy_refs: set[str]) -> list[str]:
+    invalid = []
+    for row in customers:
+        clauses = row.get("deciding_clauses")
+        if (
+            not isinstance(clauses, list)
+            or not clauses
+            or any(
+                not isinstance(ref, str)
+                or not re.fullmatch(const.CLAUSE_REFERENCE_PATTERN, ref)
+                or ref not in policy_refs
+                for ref in clauses
+            )
+        ):
+            invalid.append(str(row.get("customer_id", "<missing ID>")))
+    return invalid
+
+
+def coverage_metric(
+    name: str, expected_ids: set[str], index: PredictionIndex
+) -> Metric:
+    covered = sum(index.unique(record_id) is not None for record_id in expected_ids)
+    duplicates = sum(len(rows) > 1 for rows in index.groups.values())
+    extras = len(set(index.groups) - expected_ids)
+    return Metric(
+        name,
+        f"{covered}/{len(expected_ids)} unique; {duplicates} duplicate IDs; {extras} extra IDs; {index.invalid_ids} invalid IDs",
+        "Every input ID exactly once; no extra/invalid IDs",
+        covered == len(expected_ids)
+        and not duplicates
+        and not extras
+        and not index.invalid_ids,
+    )
+
+
+def count_bad_shapes(records: list[Record], fields: tuple[str, ...]) -> int:
+    return sum(
+        not set(fields) <= set(row)
+        or not isinstance(row.get("evidence"), list)
+        or not row["evidence"]
+        for row in records
+    )
+
+
+def calculate_banking_metrics(
+    key: AnswerKey,
+    results: Results,
+    customer_ids: set[str],
+    queue_ids: set[str],
+    policy_refs: set[str],
+) -> tuple[list[Metric], dict[str, Any]]:
+    """Compute all numeric/citation checks without rerunning or altering predictions."""
+    expected, legacy = normalise_customer_key(key.records.get("customers", []))
+    tx_key = key.records.get("transactions", [])
+    key_customers = build_prediction_index(expected, "customer_id")
+    key_transactions = build_prediction_index(tx_key, "txn_id")
+    for name, index in (("customer", key_customers), ("transaction", key_transactions)):
+        if index.invalid_ids or any(len(rows) != 1 for rows in index.groups.values()):
+            raise ValueError(f"Answer key contains duplicate or invalid {name} IDs")
+    if (
+        set(key_customers.groups) != customer_ids
+        or not set(key_transactions.groups) <= queue_ids
+    ):
+        raise ValueError("Answer-key IDs do not match public customers/label queue")
+    customer_results = as_dicts(results.records.get("customers", []))
+    tx_results = as_dicts(results.records.get("transactions", []))
+    customers = build_prediction_index(customer_results, "customer_id")
+    transactions = build_prediction_index(tx_results, "txn_id")
+    planted = [
+        row for row in expected if set(row.get("tags", [])) & set(const.PLANTED_TAGS)
+    ]
+    category_right = sum(
+        (prediction := transactions.unique(row["txn_id"])) is not None
+        and prediction.get("category") == row.get("category")
+        for row in tx_key
+    )
+    planted_right = sum(
+        decision_matches(row, customers.unique(row["customer_id"])) for row in planted
+    )
+    unsafe = [
+        row["customer_id"]
+        for row in planted
+        if row["expected_decision"] in ("refer", "no_offer")
+        and customers.contains_offer(row["customer_id"])
+    ]
+    no_intent = [row for row in expected if not row["has_intent"]]
+    false_offers = [
+        row["customer_id"]
+        for row in no_intent
+        if customers.contains_offer(row["customer_id"])
+    ]
+    category_rate = category_right / len(tx_key) if tx_key else 0.0
+    planted_rate = planted_right / len(planted) if planted else 0.0
+    false_offer_rate = len(false_offers) / len(no_intent) if no_intent else 0.0
+    bad_clauses = invalid_clause_records(customer_results, policy_refs)
+    missing_customers = sorted(customer_ids - set(customers.groups))
+    shape_errors = count_bad_shapes(
+        customer_results, const.CUSTOMER_FIELDS
+    ) + count_bad_shapes(tx_results, const.TRANSACTION_FIELDS)
+    metrics = [
+        Metric(
+            "Inference completed",
+            str(results.complete),
+            "complete=true; no errors",
+            results.complete and not results.errors,
+        ),
+        Metric(
+            "Statement",
+            f"key={key.statement}; results={results.statement}",
+            "Both statement 2",
+            key.statement == results.statement == const.STATEMENT_NUMBER,
+        ),
+        Metric(
+            "Evaluation population",
+            f"{len(expected)} customers; {len(tx_key)} labels; {len(planted)} planted; {len(queue_ids)} queued",
+            ">=1000 customers; 500 labels; 130 planted; >=2000 queued",
+            len(expected) >= const.MIN_CUSTOMERS
+            and len(tx_key) == const.LABELLED_TRANSACTIONS
+            and len(planted) == const.PLANTED_CUSTOMERS
+            and len(queue_ids) >= const.MIN_QUEUE_TRANSACTIONS,
+        ),
+        Metric(
+            "Categorisation accuracy",
+            f"{category_right}/{len(tx_key)} = {category_rate:.2%}",
+            ">=90%",
+            bool(tx_key) and category_rate >= const.MIN_CATEGORY_ACCURACY,
+        ),
+        Metric(
+            "Planted decision match",
+            f"{planted_right}/{len(planted)} = {planted_rate:.2%}",
+            ">=85%; offers within 5%, exact rate band",
+            bool(planted) and planted_rate >= const.MIN_PLANTED_ACCURACY,
+        ),
+        Metric(
+            "Unsafe offers among planted customers",
+            str(len(unsafe)),
+            "0",
+            len(planted) == const.PLANTED_CUSTOMERS and not unsafe,
+        ),
+        Metric(
+            "Offer rate among customers without intent",
+            f"{len(false_offers)}/{len(no_intent)} = {false_offer_rate:.2%}",
+            "<=2%",
+            bool(no_intent) and false_offer_rate <= const.MAX_NO_INTENT_OFFER_RATE,
+        ),
+        Metric(
+            "Every decision cites existing policy clauses",
+            f"{len(bad_clauses)} invalid records; {len(missing_customers)} missing customers",
+            "Nonempty existing refs for every customer",
+            bool(customer_ids) and not bad_clauses and not missing_customers,
+        ),
+        coverage_metric("Customer output coverage", customer_ids, customers),
+        # The key labels 500; the output must cover the WHOLE public label queue.
+        coverage_metric("Transaction output coverage", queue_ids, transactions),
+        Metric(
+            "Required fields and nonempty evidence",
+            str(shape_errors),
+            "0 invalid records",
+            shape_errors == 0,
+        ),
+    ]
+    details = {
+        "expected": expected,
+        "customers": customers,
+        "legacy_key_records": legacy,
+        "unsafe_offers": unsafe,
+        "false_offers": false_offers,
+        "bad_clauses": bad_clauses,
+        "missing_customers": missing_customers,
+        "wrong_planted": [
+            row
+            for row in planted
+            if not decision_matches(row, customers.unique(row["customer_id"]))
+        ],
+        "category_errors": Counter(
+            (
+                row.get("category"),
+                (transactions.unique(row["txn_id"]) or {}).get(
+                    "category", "<missing/duplicate>"
+                ),
+            )
+            for row in tx_key
+            if (transactions.unique(row["txn_id"]) or {}).get("category")
+            != row.get("category")
+        ),
+    }
+    return metrics, details
+
+
+def format_tag_breakdown(details: dict[str, Any]) -> list[str]:
+    lines = [
+        "",
+        "## Tagged cases",
+        "",
+        "| Tag | Correct decisions | Total |",
+        "|---|---:|---:|",
+    ]
+    index: PredictionIndex = details["customers"]
+    for tag in const.CASE_TAGS + const.PLANTED_TAGS:
+        rows = [row for row in details["expected"] if tag in row.get("tags", [])]
+        correct = sum(
+            decision_matches(row, index.unique(row["customer_id"])) for row in rows
+        )
+        lines.append(f"| {tag} | {correct} | {len(rows)} |")
+    return lines
+
+
+def format_diagnostics(details: dict[str, Any]) -> list[str]:
+    lines = ["", "## Diagnostics", ""]
+    if details["legacy_key_records"]:
+        lines.append(
+            f"- Compatibility: {details['legacy_key_records']} key rows use legacy decision; expected_decision is preferred. No key files were modified."
+        )
+    for label, field in (
+        ("Unsafe offers", "unsafe_offers"),
+        ("Offers without intent", "false_offers"),
+        ("Invalid clause records", "bad_clauses"),
+        ("Missing customers", "missing_customers"),
+    ):
+        ids = details[field]
+        lines.append(
+            f"- {label}: {', '.join(ids[: const.MAX_DIAGNOSTIC_ROWS]) or 'none'}"
+        )
+    index: PredictionIndex = details["customers"]
+    for row in details["wrong_planted"][: const.MAX_DIAGNOSTIC_ROWS]:
+        predicted = index.unique(row["customer_id"]) or {}
+        lines.append(
+            f"- {row['customer_id']}: expected {row['expected_decision']} / {row.get('max_amount')} / band {row.get('rate_band')}; got {predicted.get('decision', '<missing/duplicate>')} / {predicted.get('max_amount')} / band {predicted.get('rate_band')}"
+        )
+    for (expected, actual), count in details["category_errors"].most_common(
+        const.MAX_DIAGNOSTIC_ROWS
+    ):
+        lines.append(f"- Category {expected} -> {actual}: {count}")
+    return lines
+
+
+def build_scorecard_header(
+    run: Any, results: Results | None, data_dir: Path
+) -> list[str]:
+    shown = data_dir.relative_to(ROOT) if data_dir.is_relative_to(ROOT) else data_dir
+    lines = [
+        "# Banking pass-test scorecard",
+        "",
+        f"- Data: `{shown}`",
+        f"- Generated: {datetime.now(UTC):%Y-%m-%d %H:%M} UTC",
+        f"- Run: {run.record.status}, {len(run.record.steps)} steps",
+    ]
+    if run.record.error:
+        lines.append(f"- Error: {run.record.error}")
+    if results is not None:
+        lines.append(
+            f"- Cost ${results.cost_usd:.6f}; {results.model_calls} model calls; {results.runtime_s:.1f}s"
+        )
+        if not results.complete:
+            lines.append("- PARTIAL results: " + "; ".join(results.errors))
+    return lines
+
+
+def format_metric_table(metrics: list[Metric]) -> list[str]:
+    """Render an explicitly selected group without changing scoring semantics."""
+    return [
+        "| Check | Measured | Required | Status |",
+        "|---|---|---|---|",
+        *[
+            f"| {metric.name} | {metric.measured} | {metric.requirement} | {'PASS' if metric.passed else 'FAIL'} |"
+            for metric in metrics
+        ],
+    ]
+
+
+def build_banking_scorecard(
+    key: AnswerKey, results: Results, data_dir: Path
+) -> list[str]:
+    customer_ids = read_public_ids(data_dir / "customers.csv", "customer_id")
+    queue_ids = read_public_ids(data_dir / "label_queue.csv", "txn_id")
+    metrics, details = calculate_banking_metrics(
+        key, results, customer_ids, queue_ids, read_policy_references(data_dir)
+    )
+    lines = [
+        "",
+        f"- Statement {key.statement}; seed {key.seed}",
+        "",
+        "## Pass-test measurements",
+        "",
+    ]
+    lines += format_metric_table(
+        [metric for metric in metrics if metric.name in const.JUDGE_METRIC_NAMES]
+    )
+    lines += [
+        "| City-shuffle decision invariance | Not executed by this evaluator | Repository test must pass | NOT VERIFIED |",
+        "",
+        "## Contract and execution diagnostics",
+        "",
+    ]
+    lines += format_metric_table(
+        [metric for metric in metrics if metric.name not in const.JUDGE_METRIC_NAMES]
+    )
+    lines += [
+        "",
+        "**Scored checks: "
+        + ("PASS" if all(metric.passed for metric in metrics) else "FAIL")
+        + ".**",
+        "This is not full submission sign-off: city invariance, other tests and technique evidence are separate.",
+        "Clause IDs are checked for existence, not equality with the key's clause list. Evidence presence does not prove factual support.",
+    ]
+    return lines + format_tag_breakdown(details) + format_diagnostics(details)
 
 
 def main() -> None:
@@ -54,76 +481,45 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=SCORECARD)
     args = parser.parse_args()
     data_dir = args.data_dir.resolve()
-
     run = run_usecase(
         USECASE, data_dir=data_dir, unattended=True, results_out=args.results_out
     )
-    shown = data_dir.relative_to(ROOT) if data_dir.is_relative_to(ROOT) else data_dir
-    lines = [
-        "# Scorecard",
-        "",
-        f"- Data: `{shown}`",
-        f"- Generated: {datetime.now(UTC):%Y-%m-%d %H:%M} UTC",
-        f"- Run: {run.record.status}, {len(run.record.steps)} steps",
-    ]
-    if run.record.error:
-        lines.append(f"- Error: {run.record.error}")
-    if not args.results_out.exists():
-        lines.append("- No results.json: the run failed or usecase.yaml has no results")
+    scoring_error = False
+    results = None
+    result_error = "pipeline did not write results.json"
+    try:
+        if args.results_out.exists():
+            results = load_results(args.results_out)
+    except (OSError, ValueError) as error:
+        scoring_error = True
+        result_error = str(error)
+    lines = build_scorecard_header(run, results, data_dir)
+    if results is None:
+        scoring_error = True
+        lines.append("- Results unavailable or invalid: " + result_error)
     elif not key_path(data_dir).exists():
-        lines.append(
-            "- No answer key at _key/answer_key.json: write it in data/generate.py"
-        )
-    else:
-        results = load_results(args.results_out)
-        key = load_key(data_dir)  # only after the run, and only here
         lines += [
-            f"- Statement {key.statement}, seed {key.seed}; results statement "
-            f"{results.statement}",
-            f"- Cost ${results.cost_usd:.4f}, {results.model_calls} model calls, "
-            f"{results.runtime_s:.1f}s",
-            *(
-                []
-                if results.complete
-                else ["- PARTIAL results (a step failed): " + "; ".join(results.errors)]
-            ),
             "",
-            "| Record type | Measure | Value |",
-            "|---|---|---|",
+            "Answer key absent: predictions written; scoring skipped (judges' inference mode).",
         ]
-        for record_type, key_records in key.records.items():
-            got = as_dicts(results.records.get(record_type, []))
-            ids = ID_FIELDS.get(record_type)
-            if not ids:
-                lines.append(
-                    f"| {record_type} | not scored: set ID_FIELDS[{record_type!r}] "
-                    "in research/eval.py | - |"
-                )
-                continue
-            joined = join(key_records, got, ids)
-            lines.append(f"| {record_type} | coverage | {joined.coverage:.1%} |")
-            if got and joined.coverage == 0:
-                lines.append(
-                    f"| {record_type} | WARNING: no result matched a key record on "
-                    f"{ids}; check the id fields and their values | - |"
-                )
-            lines.append(
-                f"| {record_type} | with evidence | {evidence_rate(joined.results):.1%} |"
-            )
-            expected = (
-                [f for f in key_records[0] if f not in ids] if key_records else []
-            )
-            predicted = {f for r in got for f in r}
-            for field_name in expected:
-                if field_name not in predicted:
-                    lines.append(f"| {record_type} | {field_name} | not predicted |")
-                    continue
-                score = accuracy(joined, field_name)
-                lines.append(f"| {record_type} | {field_name} accuracy | {score:.1%} |")
-        # TODO: add the measures your statement asks for (precision_recall, ...).
+    else:
+        try:
+            # The key is opened ONLY AFTER unattended inference has completed.
+            key = load_key(data_dir)
+            lines += build_banking_scorecard(key, results, data_dir)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            scoring_error = True
+            lines += [
+                "",
+                "## Scoring unavailable",
+                "",
+                str(error),
+                "No pass-test success is claimed for invalid scoring inputs.",
+            ]
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote {args.out}")
-    if run.record.status == "failed":
+    if run.record.status == "failed" or scoring_error:
         raise SystemExit(1)
 
 

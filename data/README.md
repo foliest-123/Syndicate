@@ -9,6 +9,16 @@ make data SEED=42 OUT=data/out      # python data/generate.py --seed 42 --out da
 
 ## The data dir
 
+The banking generator reads the committed `data/templates/credit_policy.md`
+instead of constructing policy wording in Python. It extracts the existing
+numbered clauses for its consistency checks, then copies the file unchanged to
+`DATA_DIR/policy/credit_policy.md`. Blocks read it with
+`ctx.store.documents("policy")`; no change to `contract/` is needed.
+
+The source template must exist before generation. Existing generated folders
+are not changed until the generator is run again. This output location uses the
+policy-subfolder option; keep the team's agreed `SCHEMA.md` consistent with it.
+
 ```
 DATA_DIR/<table>.csv             raw tables -> raw.<table> in the store
 DATA_DIR/<folder>/*.md           text documents -> ctx.store.documents("<folder>")

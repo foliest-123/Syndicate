@@ -13,19 +13,18 @@ export default function App() {
   const path = usePathname().replace(/\/+$/, "") || "/";
   const session = useSession();
   const { spec } = useUseCase();
-  // The Studio needs someone signed in, and a use case: without one, the start screen (/new) sets one up.
+  // Every workflow is created through onboarding and edited in the Studio.
   // /login is only for signing in
   const to =
     !session && path !== "/login" && path !== "/components"
       ? "/login"
       : session && path === "/login"
         ? "/"
-        : session && path === "/" && !spec
-          ? "/new"
-          : null;
+        : session && path !== "/new" && path !== "/components" && !spec ? "/new" : session && path === "/syndicate" ? "/" : null;
   useEffect(() => {
     if (to) navigate(to, { replace: true });
   }, [to]);
+
 
   if (path === "/components")
     return (
@@ -37,3 +36,4 @@ export default function App() {
   if (path === "/login" || to) return null;
   return path === "/new" ? <OnboardingPage /> : <StudioPage />;
 }
+

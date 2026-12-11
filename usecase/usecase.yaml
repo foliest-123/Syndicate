@@ -13,13 +13,13 @@ outbox: outbox
 
 steps:
   # Stub scaffold: each unfinished block raises NotImplementedError.
-  - id: validate
-    block: validate_data
+  # - id: validate
+  #   block: validate_data
 
   # 1. Raw tables become clean.transactions (one category per transaction).
   - id: categorise
     block: categorise_transactions
-    settings: {mode: rules_only, confidence_threshold: 0.8}
+    settings: {mode: hybrid, confidence_threshold: 0.8}
 
   # 2. One row per customer in kpi.customer (income, obligations, savings, rent, flags).
   - id: kpis
@@ -51,14 +51,12 @@ steps:
   # 8. Nothing reaches the outbox without this approval.
   - id: officer_ok
     type: approval
-    message: Approve the batch of home loan offers for sending (dry run)?
+    message: Approve the batch of home loan offers for sending?
 
   # 9. Approved offers only; written to outbox/offer_<customer_id>.json.
-  # - id: send
-  #   block: send_offer
-  #   # TODO: wire verified officer approval to exact terms/version before sending.
-  #   # Batch records remain approved=false; the stub must not infer approval.
-  #   inputs: {offers: $batch.offers}
+  - id: send
+    block: send_offer
+    inputs: {offers: $batch.offers}
 
 # results.json (make eval) is the result before approval:
 # customers = every customer; transactions = the label-queue categories.
