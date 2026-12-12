@@ -18,6 +18,7 @@ from typing import Any
 from contract.block import BlockContext
 from contract.store import Outbox, Store
 from usecase.run import ROOT, load_block
+from usecase.studio_paths import OUTBOX, STATE, STUDIO_RUNS, relative
 
 
 class ApprovalConflict(ValueError):
@@ -124,7 +125,7 @@ class PreviewOutbox(Outbox):
 
 
 def safe_outbox() -> Path:
-    folder = ROOT.resolve() / "outbox"
+    folder = OUTBOX
     if folder.resolve() != folder:
         raise ApprovalConflict("The local outbox must not be a redirected directory")
     return folder
@@ -132,7 +133,7 @@ def safe_outbox() -> Path:
 
 def atomic_write(path: Path, text: str) -> None:
     """Each individual offer/receipt is replaced atomically, never half-written."""
-    if path.is_symlink() or not path.resolve().is_relative_to(ROOT.resolve()) or path.resolve().parent != path.parent.resolve():
+    if path.is_symlink() or not path.resolve().is_relative_to(STATE) or path.resolve().parent != path.parent.resolve():
         raise ApprovalConflict("Refusing a redirected output file")
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
@@ -223,7 +224,7 @@ def approve_and_write(job: dict[str, Any], payload: dict[str, Any], *, latest: b
         return {"written_customer_ids": [], "already_written_customer_ids": already_written,
                 "failed": [], "receipt_path": None}
     action_id = uuid.uuid4().hex
-    audit_path = ROOT / "runs" / "studio" / job["id"] / "approvals" / f"{action_id}.json"
+    audit_path = STUDIO_RUNS / job["id"] / "approvals" / f"{action_id}.json"
     receipt: dict[str, Any] = {"id": action_id, "run_id": job["id"], "batch_version": frozen["batch_version"],
                "reviewer": reviewer.strip(), "approved_at": now, "status": "approved_pending_write",
                "offers": [{key: value for key, value in row.items() if key != "contents"} for row in prepared]}
@@ -249,7 +250,7 @@ def approve_and_write(job: dict[str, Any], payload: dict[str, Any], *, latest: b
     receipt["status"] = "partial" if failed else "written"
     atomic_write(audit_path, json.dumps(receipt, indent=2) + "\n")
     return {"written_customer_ids": written, "already_written_customer_ids": already_written,
-            "failed": failed, "receipt_path": str(audit_path.relative_to(ROOT))}
+            "failed": failed, "receipt_path": relative(audit_path)}
 
 
 def revoke_approval(job: dict[str, Any], payload: dict[str, Any], *, latest: bool, busy: bool) -> dict[str, Any]:
@@ -287,7 +288,7 @@ def revoke_approval(job: dict[str, Any], payload: dict[str, Any], *, latest: boo
         plan.append((cid, state, path))
     now = datetime.now(UTC).isoformat()
     action_id = uuid.uuid4().hex
-    audit_path = ROOT / "runs" / "studio" / job["id"] / "approvals" / f"{action_id}.json"
+    audit_path = STUDIO_RUNS / job["id"] / "approvals" / f"{action_id}.json"
     receipt: dict[str, Any] = {"id": action_id, "run_id": job["id"], "action": "revoke", "reviewer": reviewer,
                                "revoked_at": now, "offers": [{"customer_id": cid, "approved_by": state.get("reviewer"),
                                                               "decision_version": state.get("decision_version")}
@@ -297,4 +298,4 @@ def revoke_approval(job: dict[str, Any], payload: dict[str, Any], *, latest: boo
         if path is not None:
             path.unlink(missing_ok=True)
         states[cid] = {"status": "pending", "revoked_by": reviewer, "revoked_at": now}
-    return {"revoked_customer_ids": [cid for cid, _, _ in plan], "receipt_path": str(audit_path.relative_to(ROOT))}
+    return {"revoked_customer_ids": [cid for cid, _, _ in plan], "receipt_path": relative(audit_path)}
