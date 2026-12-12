@@ -139,7 +139,8 @@ export function BankingRuns({ api, onStart }: { api: BankingApi; onStart?: () =>
   return <section className="syndicate__panel"><h2>Pipeline runs</h2>{connection}{onStart && <Button size="sm" disabled={api.running || api.starting} onClick={onStart}>Test run</Button>}<p>Latest 20 runs in this backend process.</p>{!api.runs.length && <p>No runs yet.</p>}{api.runs.map((r) => <div className="syndicate__actions" key={r.id}><Button variant={r.id === api.current?.id ? "primary" : "secondary"} size="sm" onClick={() => api.selectRun(r.id)}>{new Date(r.started_at).toLocaleString()}</Button><Badge>{r.status}</Badge><span>{r.dataset} · {r.mode}</span></div>)}<h3>Step results</h3>{api.current?.steps.map((s) => <p key={s.id}><strong>{s.title}</strong> · {s.status}{s.seconds != null && ` · ${s.seconds.toFixed(2)}s`}{s.error && <> · {s.error}</>}</p>)}<h3>Runner log</h3><pre>{api.current?.logs.join("\n") || "No runner output yet."}</pre></section>;
 }
 
-export function BankingReport({ run }: { run: BankingRun | null }) {
+/** onApprovalChange re-reads the run so the canvas's approval step shows the new state. */
+export function BankingReport({ run, onApprovalChange }: { run: BankingRun | null; onApprovalChange?: () => void }) {
   const [offset, setOffset] = useState(0);
   const [filter, setFilter] = useState("");
   const [customers, setCustomers] = useState<{ total: number; rows: CustomerDecision[] }>({ total: 0, rows: [] });
@@ -168,7 +169,7 @@ export function BankingReport({ run }: { run: BankingRun | null }) {
     {!loading && !error && !customers.total && <p>No customer decisions exported for this selection.</p>}
     <div className="syndicate__actions"><Button variant="secondary" size="sm" disabled={!offset || loading} onClick={() => setOffset(Math.max(0, offset - 25))}>Previous</Button><span>{customers.total ? `${offset + 1}–${Math.min(offset + 25, customers.total)} of ${customers.total}` : "0 results"}</span><Button variant="secondary" size="sm" disabled={offset + 25 >= customers.total || loading} onClick={() => setOffset(offset + 25)}>Next</Button></div>
     {customer && <CustomerSummary runId={run.id} customerId={customer.customer_id} onClose={() => setCustomer(null)} onBusy={setSummarising} />}
-  </>}{run && <BankingOfferApproval key={run.id} run={run} />}{run && run.status !== "running" && <BankingReferrals key={`r-${run.id}`} run={run} />}</section>;
+  </>}{run && <BankingOfferApproval key={run.id} run={run} onChange={onApprovalChange} />}{run && run.status !== "running" && <BankingReferrals key={`r-${run.id}`} run={run} />}</section>;
 }
 
 
@@ -222,7 +223,7 @@ function BankingReferrals({ run }: { run: BankingRun }) {
 }
 
 /** Existing cards and buttons provide review/confirmation; only the final action writes files. */
-function BankingOfferApproval({ run }: { run: BankingRun }) {
+function BankingOfferApproval({ run, onChange }: { run: BankingRun; onChange?: () => void }) {
   const session = useSession();
   const [batch, setBatch] = useState<OfferBatch | null>(null);
   const [offset, setOffset] = useState(0);
@@ -287,7 +288,7 @@ function BankingOfferApproval({ run }: { run: BankingRun }) {
       if (mounted.current) setError(e instanceof Error ? e.message : "Approval or file writing failed");
     } finally {
       // Refresh even after an error: a partial write must remain visible and retryable.
-      if (mounted.current) { await load(); setWriting(false); }
+      if (mounted.current) { await load(); setWriting(false); onChange?.(); }
       submitting.current = false;
     }
   };
@@ -304,7 +305,7 @@ function BankingOfferApproval({ run }: { run: BankingRun }) {
     } catch (e) {
       if (mounted.current) setError(e instanceof Error ? e.message : "Unable to remove the approval");
     } finally {
-      if (mounted.current) { await load(); setRevoking(null); }
+      if (mounted.current) { await load(); setRevoking(null); onChange?.(); }
       submitting.current = false;
     }
   };

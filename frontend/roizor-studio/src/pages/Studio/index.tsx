@@ -370,7 +370,7 @@ function Studio({ spec }: { spec: Spec }) {
       <div className="studio__frame">
       {banking && api.error && <div className="syndicate__notice" role="alert"><strong>Test run request failed:</strong> {api.error}</div>}
       {mode === "report" ? (
-        page(banking ? <div className="banking-studio__results"><BankingReport key={api.current?.id ?? "empty"} run={api.current} /></div> : <ReportView spec={spec} graph={flow.graph} live={live} onShowStep={showFix} />)
+        page(banking ? <div className="banking-studio__results"><BankingReport key={api.current?.id ?? "empty"} run={api.current} onApprovalChange={() => void api.refresh()} /></div> : <ReportView spec={spec} graph={flow.graph} live={live} onShowStep={showFix} />)
       ) : mode === "runs" ? (
         page(
           banking ? <div className="banking-studio__results"><BankingControls api={api} options={options} onOptions={setOptions} /><BankingStatus run={api.current} /><BankingRuns api={api} onStart={testRun} /></div> : <RunsView
