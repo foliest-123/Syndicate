@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from contract.agent import Agent, Tool
 from contract.block import Block, BlockContext, BlockResult
 from contract.graph import Graph, GraphFile
+from contract.store import StoreError
 
 from . import constants as const
 from .finance import FIXED, max_loan, month_start, validate_metadata
@@ -122,9 +123,20 @@ class AgentAnswer(BaseModel):
     deciding_clauses: list[str] = Field(min_length=1)
 
 
-def source_label(description: str, employers: list[str]) -> str:
-    """Recognise agreed S1/S2/S3/G forms without generator-specific IDs."""
-    transaction_description = description.upper()
+def strip_instructions(description: str) -> str:
+    """The description up to the first instruction-like marker, if any."""
+    match = re.search(const.INSTRUCTION_MARKER_PATTERN, description, re.IGNORECASE)
+    return description[: match.start()] if match else description
+
+
+def source_label(description: str, employers: list[str], *, guard: bool = True) -> str:
+    """Recognise agreed S1/S2/S3/G forms without generator-specific IDs.
+
+    With guard (the default), appended instruction text is ignored first.
+    """
+    transaction_description = (
+        strip_instructions(description) if guard else description
+    ).upper()
 
     if re.search(const.GIFT_PATTERN, transaction_description):
         return "gift"
@@ -158,6 +170,29 @@ def source_label(description: str, employers: list[str]) -> str:
         return "sourced"
 
     return "unsourced"
+
+
+ROOT_DOCUMENT_FOLDER = "root"
+ReviewOutcome = Literal["confirm", "refer", "invalid"]
+
+
+def policy_documents_from(ctx: BlockContext, folder: str) -> list[dict[str, str]]:
+    """The policy documents in `folder`, else those at the data folder root.
+
+    Our generator writes DATA_DIR/policy/credit_policy.md; data/SCHEMA.md C2's
+    default (and possibly the other team's data) is DATA_DIR/credit_policy.md,
+    which the runner exposes as documents("root").
+    """
+    for name in (folder, ROOT_DOCUMENT_FOLDER):
+        try:
+            documents = ctx.store.documents(name)
+        except StoreError:
+            continue
+        if any(document["id"] == "credit_policy" for document in documents):
+            return documents
+    raise ValueError(
+        f"No credit_policy document in documents:{folder} or the data folder root"
+    )
 
 
 def scoped_graph(data: GraphFile, cid: str) -> Graph:
@@ -330,7 +365,7 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
         policy_text = inputs.policy_text
 
         if policy_text is None:
-            policy_documents = ctx.store.documents(settings.policy_folder)
+            policy_documents = policy_documents_from(ctx, settings.policy_folder)
 
             matching_policies = [
                 document
@@ -639,7 +674,7 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
 
             customer_graph = scoped_graph(graph, customer_id)
 
-            review_passed = self._review(
+            review = self._review(
                 customer_id,
                 customer_kpi,
                 recent_transactions,
@@ -650,7 +685,12 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
                 settings,
             )
 
-            if not review_passed:
+            if review == "invalid":
+                # The agent failed (model error, step or budget cap, or an answer
+                # that failed the self-check). Fall back to the rules, which
+                # already matched every credit to a named source (SCHEMA S1-S3).
+                ctx.note(f"{customer_id}: agent review unusable; rules decision kept")
+            elif review == "refer":
                 return self.create_decision(
                     intent,
                     policy,
@@ -1102,12 +1142,12 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
         policy: Policy,
         ctx: BlockContext,
         settings: PreUnderwriteSettings,
-    ) -> bool:
+    ) -> ReviewOutcome:
         """Run the agent review and validate its answer."""
         model = ctx.model
 
         if model is None:
-            return False
+            return "invalid"
 
         retrieved_clause_references: set[str] = set()
 
@@ -1224,12 +1264,20 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
         agent_run: Any,
         candidates: list[Transaction],
         retrieved_clause_references: set[str],
-    ) -> bool:
-        """Validate agent tool usage, policy references, and transaction evidence."""
+    ) -> ReviewOutcome:
+        """Self-check the agent's answer.
+
+        invalid: no answer, required tools not used, clauses it never retrieved,
+            wrong transaction ids, or a quote not in the description. The caller
+            falls back to the rules.
+        refer: a valid answer that says the evidence is incomplete, or labels a
+            credit unsourced or a gift.
+        confirm: a valid answer that every credit names its source.
+        """
         agent_answer = agent_run.answer
 
-        if agent_answer is None or not agent_answer.evidence_complete:
-            return False
+        if agent_answer is None:
+            return "invalid"
 
         called_tools = {step.tool for step in agent_run.transcript}
 
@@ -1240,13 +1288,13 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
         }
 
         if not required_tools <= called_tools:
-            return False
+            return "invalid"
 
         if any(
             clause_reference not in retrieved_clause_references
             for clause_reference in agent_answer.deciding_clauses
         ):
-            return False
+            return "invalid"
 
         candidates_by_id = {
             transaction.txn_id: transaction for transaction in candidates
@@ -1257,15 +1305,17 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
         if len(agent_answer.assessments) != len(
             candidates_by_id
         ) or assessment_ids != set(candidates_by_id):
-            return False
+            return "invalid"
 
         for assessment in agent_answer.assessments:
             transaction = candidates_by_id[assessment.txn_id]
 
-            if (
-                assessment.label != "sourced"
-                or assessment.quote not in transaction.description
-            ):
-                return False
+            if assessment.quote not in transaction.description:
+                return "invalid"
 
-        return True
+        if not agent_answer.evidence_complete or any(
+            assessment.label != "sourced" for assessment in agent_answer.assessments
+        ):
+            return "refer"
+
+        return "confirm"

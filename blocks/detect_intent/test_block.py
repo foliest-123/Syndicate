@@ -350,4 +350,3 @@ def test_invalid_metadata_or_missing_tables_fail() -> None:
             DetectIntentInput(),
             make_context(store=no_kpi_store, block_name="detect_intent"),
         )
-

@@ -17,7 +17,23 @@ from contract.model import ModelError, ModelOutputError
 from contract.scoring import Evidence
 
 from .categories import DEFINITIONS, Category, allowed
-from .constants import *
+from .constants import (
+    ACCOUNT_REFERENCE_PATTERN,
+    BUILD_CLEAN_TRANSACTIONS,
+    COUNT_CLEAN_TRANSACTIONS,
+    DEFAULT_MODEL_MAX_OUTPUT_TOKENS,
+    EMPLOYER_SUFFIX_PATTERN,
+    EMPTY_PREDICTIONS,
+    EMPTY_TRANSFERS,
+    LITERAL_TOKEN_PATTERN,
+    SELECT_ACCOUNTS,
+    SELECT_CUSTOMERS,
+    SELECT_EMPLOYERS,
+    SELECT_LABEL_CATEGORIES,
+    SELECT_LABEL_QUEUE,
+    SELECT_TRANSACTIONS,
+    SYSTEM_PROMPT,
+)
 from .rules import RuleMatch, classify, normalise, trusted_description
 
 
@@ -168,6 +184,27 @@ def verified_transfers(
     return verified_transaction_ids
 
 
+def bulk_write(ctx: BlockContext, table: str, rows: list[dict[str, object]]) -> int:
+    """Write many rows in one store.write_query.
+
+    Text columns are hex-encoded, so the statement holds only [0-9a-f] inside
+    its literals whatever the descriptions contain (quotes, semicolons or
+    injected text); DuckDB decodes them. Booleans go in as a 0/1 string.
+    """
+    parts = []
+    for column in rows[0]:
+        values = [row[column] for row in rows]
+        if all(isinstance(value, bool) for value in values):
+            bits = "".join("1" if value else "0" for value in values)
+            parts.append(f"unnest(string_split_regex('{bits}', '')) = '1' AS {column}")
+        else:
+            packed = ",".join(str(value).encode("utf-8").hex() for value in values)
+            parts.append(
+                f"decode(unhex(unnest(string_split('{packed}', ',')))) AS {column}"
+            )
+    return ctx.store.write_query(table, "SELECT " + ", ".join(parts))
+
+
 class CategoriseTransactions(
     Block[CategoriseTransactionsInput, CategoriseTransactionsOutput]
 ):
@@ -179,7 +216,7 @@ class CategoriseTransactions(
     def run(
         self, inputs: CategoriseTransactionsInput, ctx: BlockContext
     ) -> BlockResult[CategoriseTransactionsOutput]:
-        
+
         settings = CategoriseTransactionsSettings.model_validate(ctx.settings)
         started = perf_counter()
         model_call_start = len(ctx.model.calls) if ctx.model else 0
@@ -433,10 +470,9 @@ class CategoriseTransactions(
             )
 
         if predictions:
-            ctx.store.write(
-                "clean.categorisation_predictions",
-                predictions,
-            )
+            # One bulk statement instead of row-by-row inserts: the run trace
+            # showed store.write taking ~25 of ~33 seconds for ~240k rows.
+            bulk_write(ctx, "clean.categorisation_predictions", predictions)
         else:
             ctx.store.write_query(
                 "clean.categorisation_predictions",

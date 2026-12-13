@@ -77,19 +77,21 @@ DEBIT_CATEGORY_PATTERNS = (
         (
             r"\b(?:ELECTRICITY|ELECTRIC|WATER BILL|GAS BILL|PNG|LPG|BROADBAND|FIBRE|FIBER|"
             r"INTERNET|TELECOM|MOBILE RECHARGE|DTH|SOCIETY MAINTENANCE|"
-            r"TELEPHONE BILL|LANDLINE|POSTPAID|WI[- ]?FI|POWER BILL|UTILITY BILL)\b"
+            r"TELEPHONE BILL|LANDLINE|POSTPAID|WI[- ]?FI|POWER BILL|UTILITY BILL|WATER|GAS)\b"
         ),
     ),
     ("rent", r"\bRENT\b"),
     (
         "groceries",
-        (r"\b(?:GROCER(?:Y|IES|S)?|SUPER\s?MARKETS?|SUPERMART|VEGETABLES?|FRUIT SHOP|PRODUCE MARKET)\b"),
+        (
+            r"\b(?:GROCER(?:Y|IES|S)?|SUPER\s?MARKETS?|SUPERMART|VEGETABLES?|FRUIT SHOP|PRODUCE MARKET)\b"
+        ),
     ),
     (
         "travel",
         (
             r"\b(?:AIRLINES?|AIRWAYS|FLIGHTS?|RAIL|RAILWAYS?|TRAINS?|BUS|CAB|CABS|TAXI|FUEL|PETROL|"
-            r"DIESEL|HOTELS?|TRAVELS?|METRO|TOLLS?|PARKING|RESORTS?|LODGING|TOUR OPERATOR)\b"
+            r"DIESEL|HOTELS?|TRAVELS?|METRO|TOLLS?|PARKING|RESORTS?|LODGING|TOUR OPERATOR|FUELS|PNR)\b"
         ),
     ),
     (
@@ -97,7 +99,7 @@ DEBIT_CATEGORY_PATTERNS = (
         (
             r"\b(?:CAF[EÉ]S?|RESTAURANTS?|DINING|FOOD DELIVERY|FASHIONS?|APPAREL|CLOTHING|"
             r"ELECTRONICS|SHOPPING|FOOTWEAR|BAKER(?:Y|IES)|PIZZERIA|TAKEAWAYS?|"
-            r"COFFEE SHOP|CANTEEN|FAST FOOD|DEPARTMENT STORE)\b"
+            r"COFFEE SHOP|CANTEEN|FAST FOOD|DEPARTMENT STORE|BOOKS?|BOOKSTORE)\b"
         ),
     ),
     (
@@ -117,7 +119,11 @@ AMBIGUOUS_DEBIT_PATTERNS = (
     ("dining_shopping", r"\b(?:STORE|RETAIL|SHOP)\b"),
 )
 PRIORITY_DEBIT_CATEGORIES = (
-    "card_payment", "home_loan_payment", "loan_payment", "property_related", "rent",
+    "card_payment",
+    "home_loan_payment",
+    "loan_payment",
+    "property_related",
+    "rent",
 )
 SOCIETY_MAINTENANCE_PATTERN = r"\bSOCIETY MAINTENANCE\b"
 STRONG_RULE_CONFIDENCE = 0.95

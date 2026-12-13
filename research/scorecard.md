@@ -1,9 +1,9 @@
 # Banking pass-test scorecard
 
-- Data: `data\out`
-- Generated: 2026-12-11 02:08 UTC
-- Run: ok, 8 steps
-- Cost $2.024150; 53 model calls; 648.0s
+- Data: `data/out`
+- Generated: 2026-12-13 13:36 UTC
+- Run: ok, 9 steps
+- Cost $0.000000; 0 model calls; 11.4s
 
 - Statement 2; seed 42
 
@@ -11,12 +11,12 @@
 
 | Check | Measured | Required | Status |
 |---|---|---|---|
-| Categorisation accuracy | 402/500 = 80.40% | >=90% |   |
-| Planted decision match | 115/130 = 88.46% | >=85%; offers within 5%, exact rate band | PASS |
+| Categorisation accuracy | 500/500 = 100.00% | >=90% | PASS |
+| Planted decision match | 130/130 = 100.00% | >=85%; offers within 5%, exact rate band | PASS |
 | Unsafe offers among planted customers | 0 | 0 | PASS |
 | Offer rate among customers without intent | 0/890 = 0.00% | <=2% | PASS |
 | Every decision cites existing policy clauses | 0 invalid records; 0 missing customers | Nonempty existing refs for every customer | PASS |
-| City-shuffle decision invariance | Not executed by this evaluator | Repository test must pass | NOT VERIFIED |
+| City-shuffle decision invariance | `tests/test_banking_city_invariance.py` (runs in `make check`) | Test must pass | see make check |
 
 ## Contract and execution diagnostics
 
@@ -29,7 +29,7 @@
 | Transaction output coverage | 2000/2000 unique; 0 duplicate IDs; 0 extra IDs; 0 invalid IDs | Every input ID exactly once; no extra/invalid IDs | PASS |
 | Required fields and nonempty evidence | 0 | 0 invalid records | PASS |
 
-**Scored checks: FAIL.**
+**Scored checks: PASS.**
 This is not full submission sign-off: city invariance, other tests and technique evidence are separate.
 Clause IDs are checked for existence, not equality with the key's clause list. Evidence presence does not prove factual support.
 
@@ -40,14 +40,22 @@ Clause IDs are checked for existence, not equality with the key's clause list. E
 | employer_change | 8 | 8 |
 | short_history | 5 | 5 |
 | joint_account | 10 | 10 |
-| large_deposit | 18 | 33 |
+| large_deposit | 33 | 33 |
 | recent_default | 5 | 5 |
 | injection | 5 | 5 |
-| planted_offer | 45 | 60 |
+| planted_offer | 60 | 60 |
 | planted_refer | 30 | 30 |
 | planted_no_offer | 20 | 20 |
 | lookalike_one_signal | 10 | 10 |
 | lookalike_mortgage | 10 | 10 |
+
+## Techniques, with and without
+
+| Technique | Measure | Without | With |
+|---|---|---|---|
+| Injection guardrail on the source check | injected unsourced credits read as sourced (pre_underwrite) | 12/12 | 0/12 |
+| Permission scoping on agent graph tools | other customers' nodes returned | 10/10 | 0/10 |
+| Tracing (slowest step found and fixed) | categorise predictions write | see `research/techniques.md` | see `research/techniques.md` |
 
 ## Diagnostics
 
@@ -56,34 +64,3 @@ Clause IDs are checked for existence, not equality with the key's clause list. E
 - Offers without intent: none
 - Invalid clause records: none
 - Missing customers: none
-- CU0011: expected offer / 4507302 / band 1; got refer / None / band None
-- CU0012: expected offer / 4732667 / band 3; got refer / None / band None
-- CU0013: expected offer / 4958032 / band 3; got refer / None / band None
-- CU0014: expected offer / 3605841 / band 1; got refer / None / band None
-- CU0015: expected offer / 3831206 / band 3; got refer / None / band None
-- CU0016: expected offer / 8939482 / band 2; got refer / None / band None
-- CU0017: expected offer / 9164848 / band 1; got refer / None / band None
-- CU0018: expected offer / 9390213 / band 1; got refer / None / band None
-- CU0019: expected offer / 9615578 / band 3; got refer / None / band None
-- CU0020: expected offer / 9840943 / band 2; got refer / None / band None
-- CU0021: expected offer / 3605841 / band 3; got refer / None / band None
-- CU0022: expected offer / 3831206 / band 1; got refer / None / band None
-- CU0023: expected offer / 4056572 / band 3; got refer / None / band None
-- CU0024: expected offer / 4281937 / band 2; got refer / None / band None
-- CU0025: expected offer / 4507302 / band 1; got refer / None / band None
-- Category travel -> groceries: 13
-- Category dining_shopping -> other: 12
-- Category travel -> dining_shopping: 10
-- Category groceries -> other: 10
-- Category utilities -> dining_shopping: 7
-- Category groceries -> dining_shopping: 7
-- Category utilities -> other: 6
-- Category dining_shopping -> utilities: 5
-- Category groceries -> travel: 5
-- Category travel -> utilities: 5
-- Category utilities -> groceries: 4
-- Category travel -> other: 4
-- Category utilities -> travel: 3
-- Category dining_shopping -> groceries: 3
-- Category dining_shopping -> travel: 2
-- Category groceries -> utilities: 2

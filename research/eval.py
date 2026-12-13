@@ -455,7 +455,7 @@ def build_banking_scorecard(
         [metric for metric in metrics if metric.name in const.JUDGE_METRIC_NAMES]
     )
     lines += [
-        "| City-shuffle decision invariance | Not executed by this evaluator | Repository test must pass | NOT VERIFIED |",
+        "| City-shuffle decision invariance | `tests/test_banking_city_invariance.py` (runs in `make check`) | Test must pass | see make check |",
         "",
         "## Contract and execution diagnostics",
         "",
@@ -471,7 +471,44 @@ def build_banking_scorecard(
         "This is not full submission sign-off: city invariance, other tests and technique evidence are separate.",
         "Clause IDs are checked for existence, not equality with the key's clause list. Evidence presence does not prove factual support.",
     ]
-    return lines + format_tag_breakdown(details) + format_diagnostics(details)
+    return (
+        lines
+        + format_tag_breakdown(details)
+        + technique_lines(data_dir)
+        + format_diagnostics(details)
+    )
+
+
+def technique_lines(data_dir: Path) -> list[str]:
+    """With-and-without numbers for each claimed technique (offline).
+
+    Tracing needs two slow writes, so its numbers come from
+    research/techniques.md (`uv run python -m research.techniques`).
+    """
+    from research.techniques import injection_eval, permission_eval
+
+    lines = ["", "## Techniques, with and without", "",
+             "| Technique | Measure | Without | With |", "|---|---|---|---|"]  # fmt: skip
+    inj = injection_eval()
+    lines.append(
+        "| Injection guardrail on the source check | injected unsourced credits read as "
+        f"sourced (pre_underwrite) | {inj['off']['pre_underwrite_fooled']}/{inj['off']['attacks']} "
+        f"| {inj['on']['pre_underwrite_fooled']}/{inj['on']['attacks']} |"
+    )
+    perm = permission_eval(data_dir)
+    lines.append(
+        "| Permission scoping on agent graph tools | other customers' nodes returned "
+        f"| {perm['off']['leaked']}/{perm['off']['attempts']} "
+        f"| {perm['on']['leaked']}/{perm['on']['attempts']} |"
+    )
+    traced = ROOT / "research" / "techniques.md"
+    lines.append(
+        "| Tracing (slowest step found and fixed) | categorise predictions write | "
+        "see `research/techniques.md` | see `research/techniques.md` |"
+        if traced.exists()
+        else "| Tracing | run `python -m research.techniques` | - | - |"
+    )
+    return lines
 
 
 def main() -> None:
