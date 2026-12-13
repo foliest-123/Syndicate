@@ -179,7 +179,7 @@ class CategoriseTransactions(
     def run(
         self, inputs: CategoriseTransactionsInput, ctx: BlockContext
     ) -> BlockResult[CategoriseTransactionsOutput]:
-        
+
         settings = CategoriseTransactionsSettings.model_validate(ctx.settings)
         started = perf_counter()
         model_call_start = len(ctx.model.calls) if ctx.model else 0

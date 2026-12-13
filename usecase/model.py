@@ -21,8 +21,11 @@ class AzureCompatibleModel(OpenAIModel):
 
     def __init__(self, original: OpenAIModel) -> None:
         super().__init__(
-            original.model_id, client=original._client, provider=original.provider,
-            budget=original.budget, price_in_per_mtok=original.price_in_per_mtok,
+            original.model_id,
+            client=original._client,
+            provider=original.provider,
+            budget=original.budget,
+            price_in_per_mtok=original.price_in_per_mtok,
             price_out_per_mtok=original.price_out_per_mtok,
         )
         self.price_note = original.price_note
@@ -42,7 +45,9 @@ class AzureCompatibleModel(OpenAIModel):
         if system:
             conversation.insert(0, {"role": "system", "content": system})
         reply = self._client.chat.completions.create(
-            model=self.model_id, messages=conversation, max_completion_tokens=max_tokens,
+            model=self.model_id,
+            messages=conversation,
+            max_completion_tokens=max_tokens,
         )
         if not reply.choices:
             raise ModelError("Azure Chat Completions returned no choices")

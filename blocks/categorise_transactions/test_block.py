@@ -261,6 +261,7 @@ def test_queue_results_include_original_evidence_and_match_export_contract(
     assert evidence.id == records[0]["txn_id"]
     assert evidence.quote == description
 
+
 @pytest.mark.parametrize(
     ("description", "expected"),
     [
@@ -281,7 +282,8 @@ def test_queue_results_include_original_evidence_and_match_export_contract(
     ],
 )
 def test_specific_activity_rules_cover_general_wording(
-    description: str, expected: str,
+    description: str,
+    expected: str,
 ) -> None:
     match = classify(description, "debit", [], False)
     assert match.category == expected
@@ -305,7 +307,9 @@ def test_ambiguous_or_conflicting_cues_are_reviewed(description: str) -> None:
     ctx = sample_context(description, model=FakeModel([response("dining_shopping")]))
     result = CategoriseTransactions().run(CategoriseTransactionsInput(), ctx)
     assert result.output.label_categories[0].category == "dining_shopping"
-    assert ctx.store.query("SELECT method FROM clean.transactions")[0]["method"] == "model"
+    assert (
+        ctx.store.query("SELECT method FROM clean.transactions")[0]["method"] == "model"
+    )
 
 
 @pytest.mark.parametrize("direction", ["credit", "debit"])
@@ -331,7 +335,10 @@ def test_budget_exhaustion_keeps_auditable_fallback_without_model_calls() -> Non
     ctx = sample_context("POS/UNKNOWN MART", model=model)
     result = CategoriseTransactions().run(CategoriseTransactionsInput(), ctx)
     assert result.output.label_categories[0].category == "groceries"
-    assert ctx.store.query("SELECT method FROM clean.transactions")[0]["method"] == "fallback"
+    assert (
+        ctx.store.query("SELECT method FROM clean.transactions")[0]["method"]
+        == "fallback"
+    )
     assert not model.calls
     assert any("budget exhausted" in note for note in result.record.notes)
 
@@ -344,11 +351,16 @@ def test_budget_exhaustion_keeps_auditable_fallback_without_model_calls() -> Non
         '{"labels":[{"item_id":"item_0","category":"groceries"},{"item_id":"item_0","category":"travel"}]}',
     ],
 )
-def test_invalid_model_ids_transfers_and_duplicates_cannot_replace_fallback(reply: str) -> None:
+def test_invalid_model_ids_transfers_and_duplicates_cannot_replace_fallback(
+    reply: str,
+) -> None:
     ctx = sample_context("POS/UNKNOWN MART", model=FakeModel([reply]))
     result = CategoriseTransactions().run(CategoriseTransactionsInput(), ctx)
     assert result.output.label_categories[0].category == "groceries"
-    assert ctx.store.query("SELECT method FROM clean.transactions")[0]["method"] == "fallback"
+    assert (
+        ctx.store.query("SELECT method FROM clean.transactions")[0]["method"]
+        == "fallback"
+    )
 
 
 def test_empty_model_replies_are_bounded_by_the_existing_repair_and_fall_back() -> None:
@@ -357,8 +369,13 @@ def test_empty_model_replies_are_bounded_by_the_existing_repair_and_fall_back() 
     result = CategoriseTransactions().run(CategoriseTransactionsInput(), ctx)
     assert len(model.calls) == 2
     assert model.calls[-1].repaired
-    assert ctx.store.query("SELECT method FROM clean.transactions")[0]["method"] == "fallback"
-    assert any("No valid JSON" in note and "8192" in note for note in result.record.notes)
+    assert (
+        ctx.store.query("SELECT method FROM clean.transactions")[0]["method"]
+        == "fallback"
+    )
+    assert any(
+        "No valid JSON" in note and "8192" in note for note in result.record.notes
+    )
 
 
 def test_configured_output_allowance_is_forwarded_to_the_model() -> None:
@@ -369,7 +386,9 @@ def test_configured_output_allowance_is_forwarded_to_the_model() -> None:
             super().__init__([response("dining_shopping")])
             self.requested_tokens = []
 
-        def _send(self, system: str, messages: list[Message], max_tokens: int) -> RawReply:
+        def _send(
+            self, system: str, messages: list[Message], max_tokens: int
+        ) -> RawReply:
             self.requested_tokens.append(max_tokens)
             return super()._send(system, messages, max_tokens)
 

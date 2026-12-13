@@ -24,9 +24,15 @@ OUTBOX = STATE / "outbox"
 STATIC = ROOT / "frontend" / "roizor-studio" / "dist"
 
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
-EXTRA_HOSTS = tuple(h.strip().lower() for h in os.environ.get("STUDIO_HOSTS", "").split(",") if h.strip())
+EXTRA_HOSTS = tuple(
+    h.strip().lower()
+    for h in os.environ.get("STUDIO_HOSTS", "").split(",")
+    if h.strip()
+)
 ALLOWED_HOSTS = (*LOCAL_HOSTS, *EXTRA_HOSTS)
-ORIGINS = {f"http://{host}:{port}" for host in LOCAL_HOSTS for port in (5173, 8000)} | {f"https://{host}" for host in EXTRA_HOSTS}
+ORIGINS = {f"http://{host}:{port}" for host in LOCAL_HOSTS for port in (5173, 8000)} | {
+    f"https://{host}" for host in EXTRA_HOSTS
+}
 
 
 def relative(path: Path) -> str:

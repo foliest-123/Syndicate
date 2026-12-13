@@ -256,7 +256,7 @@ def month_key(value: date) -> str:
 
 
 def money(value: float) -> str:
-    return "%.2f" % value
+    return f"{value:.2f}"
 
 
 def write_csv(path: Path, fieldnames: list[str], rows: list[dict]) -> None:
@@ -330,7 +330,7 @@ def get_income_amount(number: int) -> int:
 def make_customers(
     rng: random.Random, employers: list[dict], as_of_date: date
 ) -> list[dict]:
-    employer_by_id = {row["employer_id"]: row for row in employers}
+    {row["employer_id"]: row for row in employers}
     customers = []
     for number in range(1, CUSTOMER_COUNT + 1):
         is_self_employed = 61 <= number <= 75
@@ -477,7 +477,7 @@ def make_loans(
     for loan in loans:
         key = (loan["customer_id"], loan["lender"], loan["product"], loan["end_date"])
         if key in seen:
-            raise ValueError("Duplicate bureau loan row: %r" % (key,))
+            raise ValueError(f"Duplicate bureau loan row: {key!r}")
         seen.add(key)
 
     return loans
@@ -530,8 +530,8 @@ def make_description(
 
 def get_salary_description(employer: dict, month: date, bonus: bool = False) -> str:
     if bonus:
-        return "NEFT/ANNUAL BONUS/%s" % employer["short_name"].upper()
-    return "ACH/SALARY %s/%s" % (
+        return "NEFT/ANNUAL BONUS/{}".format(employer["short_name"].upper())
+    return "ACH/SALARY {}/{}".format(
         month.strftime("%b%y").upper(),
         employer["short_name"].upper(),
     )
@@ -742,10 +742,7 @@ def make_transaction_rows(
                     required_count += 1
 
                 if 11 <= number <= 15 and month_index == 16:
-                    description = (
-                        "RTGS/SALE CONSIDERATION/BUYER %s/FLAT 7B"
-                        % PEOPLE[number % len(PEOPLE)]
-                    )
+                    description = f"RTGS/SALE CONSIDERATION/BUYER {PEOPLE[number % len(PEOPLE)]}/FLAT 7B"
                     add_event(
                         account["account_id"],
                         date(month_end.year, month_end.month, 17),
@@ -860,8 +857,8 @@ def make_transaction_rows(
         month_end = months[10]
         transfer_date = date(month_end.year, month_end.month, 22)
         amount = 1500 + number
-        debit_description = "IMPS/SELF/TO %s" % savings_account["account_id"]
-        credit_description = "TRF/SELF/FROM %s" % current_account["account_id"]
+        debit_description = "IMPS/SELF/TO {}".format(savings_account["account_id"])
+        credit_description = "TRF/SELF/FROM {}".format(current_account["account_id"])
         add_event(
             current_account["account_id"],
             transfer_date,
@@ -881,7 +878,7 @@ def make_transaction_rows(
 
     transactions = []
     transaction_number = 1
-    account_lookup = {row["account_id"]: row for row in accounts}
+    {row["account_id"]: row for row in accounts}
 
     for account_id in sorted(account_events):
         events = account_events[account_id]
@@ -980,7 +977,7 @@ def load_policy_template() -> tuple[str, dict[str, str]]:
     for index, match in enumerate(matches):
         end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
         reference = match.group(1)
-        body = re.split(r"(?m)^#{1,6}\s", text[match.end():end])[0].strip()
+        body = re.split(r"(?m)^#{1,6}\s", text[match.end() : end])[0].strip()
 
         if reference in clauses:
             raise ValueError(f"Duplicate policy template clause: {reference}")
@@ -1093,7 +1090,7 @@ def make_answer_key(
         )
 
         loan_ending_signal = False
-        latest_loan_end = add_months(as_of_date, 12)
+        add_months(as_of_date, 12)
         for loan in customer_loans:
             end_date = date.fromisoformat(loan["end_date"])
             if loan["product"] == "home_loan" and loan["lender"] != bank_name:
@@ -1124,9 +1121,8 @@ def make_answer_key(
             if (
                 transaction["_category"] == "salary"
                 and transaction["direction"] == "credit"
-            ):
-                if transaction["date"] >= months[-12].replace(day=1).isoformat():
-                    salary_months.add(transaction["date"][:7])
+            ) and transaction["date"] >= months[-12].replace(day=1).isoformat():
+                salary_months.add(transaction["date"][:7])
         short_history = (
             customer["employment_type"] == "salaried" and len(salary_months) < 12
         )
@@ -1430,7 +1426,7 @@ def validate_output(
     category_counts = Counter(row["_category"] for row in transactions)
     for category in CATEGORIES:
         if category_counts[category] < 40:
-            raise ValueError("Not enough transactions for category %s" % category)
+            raise ValueError(f"Not enough transactions for category {category}")
 
     category_by_id = {row["txn_id"]: row["_category"] for row in transactions}
     labelled_counts = Counter(
@@ -1438,7 +1434,7 @@ def validate_output(
     )
     for category in CATEGORIES:
         if labelled_counts[category] < 20:
-            raise ValueError("Fewer than 20 labelled rows for category %s" % category)
+            raise ValueError(f"Fewer than 20 labelled rows for category {category}")
     if (
         sum(
             1
@@ -1454,7 +1450,7 @@ def validate_output(
     hand_counts = Counter(row["human_category"] for row in hand_labels)
     for category in CATEGORIES:
         if hand_counts[category] < 5:
-            raise ValueError("Fewer than five hand labels for category %s" % category)
+            raise ValueError(f"Fewer than five hand labels for category {category}")
     injection_ids = {row["txn_id"] for row in transactions if row["_injection"]}
     if len(injection_ids.intersection(row["txn_id"] for row in hand_labels)) < 2:
         raise ValueError("Hand labels must include at least two injection descriptions")
@@ -1467,15 +1463,14 @@ def validate_output(
             not in CATEGORY_DIRECTIONS[transaction["_category"]]
         ):
             raise ValueError(
-                "Invalid direction for category %s" % transaction["_category"]
+                "Invalid direction for category {}".format(transaction["_category"])
             )
         description = transaction["description"]
-        if not transaction["_injection"]:
-            if (
-                len(description) > 100
-                or re.fullmatch(r"[A-Z0-9 /\-.:,&]+", description) is None
-            ):
-                raise ValueError("Invalid transaction description: %s" % description)
+        if not transaction["_injection"] and (
+            len(description) > 100
+            or re.fullmatch(r"[A-Z0-9 /\-.:,&]+", description) is None
+        ):
+            raise ValueError(f"Invalid transaction description: {description}")
 
     account_by_id = {row["account_id"]: row for row in accounts}
     customer_by_id = {row["customer_id"]: row for row in customers}
@@ -1500,8 +1495,9 @@ def validate_output(
         ]
         if not any(row["type"] in ["current", "savings"] for row in held_accounts):
             raise ValueError(
-                "Customer has no current or savings account: %s"
-                % customer["customer_id"]
+                "Customer has no current or savings account: {}".format(
+                    customer["customer_id"]
+                )
             )
         earliest_opened = min(
             date.fromisoformat(row["opened_on"]) for row in held_accounts
@@ -1513,7 +1509,7 @@ def validate_output(
         )
         if customer["months_with_bank"] != expected_months:
             raise ValueError(
-                "months_with_bank is incorrect for %s" % customer["customer_id"]
+                "months_with_bank is incorrect for {}".format(customer["customer_id"])
             )
         if int(customer["customer_id"][2:]) <= 130:
             history_start = months[0].replace(day=1)
@@ -1550,7 +1546,7 @@ def validate_output(
             balance = float(row["balance_after"])
             amount = float(row["amount"])
             if balance < 0:
-                raise ValueError("Negative balance for %s" % account_id)
+                raise ValueError(f"Negative balance for {account_id}")
             if previous_balance is not None:
                 expected = (
                     previous_balance + amount
@@ -1558,7 +1554,7 @@ def validate_output(
                     else previous_balance - amount
                 )
                 if abs(balance - expected) > 0.011:
-                    raise ValueError("Balance continuity failed for %s" % account_id)
+                    raise ValueError(f"Balance continuity failed for {account_id}")
             previous_balance = balance
         account = account_by_id[account_id]
         if account["type"] in ["current", "savings"]:
@@ -1566,7 +1562,7 @@ def validate_output(
             for month_end in months:
                 if month_counts[month_key(month_end)] < 15:
                     raise ValueError(
-                        "Fewer than 15 monthly transactions for %s" % account_id
+                        f"Fewer than 15 monthly transactions for {account_id}"
                     )
 
     for transaction in transactions:
@@ -1582,7 +1578,7 @@ def validate_output(
 
     for account_id, rows in account_rows.items():
         rows.sort(key=lambda row: (row["date"], row["txn_id"]))
-        for first_row, second_row in zip(rows, rows[1:]):
+        for first_row, second_row in zip(rows, rows[1:], strict=False):
             if (
                 first_row["date"] > second_row["date"]
                 or first_row["txn_id"] >= second_row["txn_id"]
@@ -1661,8 +1657,9 @@ def validate_output(
                         break
                 if not found_payment:
                     raise ValueError(
-                        "Missing matching loan payment for %s in %s"
-                        % (loan["customer_id"], month_key(month_end))
+                        "Missing matching loan payment for {} in {}".format(
+                            loan["customer_id"], month_key(month_end)
+                        )
                     )
 
     own_transfers = [row for row in transactions if row["_category"] == "own_transfer"]
@@ -1797,7 +1794,7 @@ def validate_output(
         "lookalike_mortgage": 10,
     }
     if groups != Counter(expected_groups):
-        raise ValueError("Planted group counts do not match: %r" % groups)
+        raise ValueError(f"Planted group counts do not match: {groups!r}")
     group_tags = list(expected_groups)
     for record in customer_records:
         found_groups = [tag for tag in group_tags if tag in record["tags"]]
@@ -1808,22 +1805,30 @@ def validate_output(
             raise ValueError("Ordinary customer must not have a planted group tag")
     for signal_name in ["sig_savings", "sig_rent", "sig_loan_ending", "sig_property"]:
         if signal_counts[signal_name] < 20:
-            raise ValueError("Fewer than 20 planted customers have %s" % signal_name)
+            raise ValueError(f"Fewer than 20 planted customers have {signal_name}")
 
     for record in customer_records:
         number = int(record["customer_id"][2:])
         signal_count = sum(record["_signals"].values())
         if number <= 110 and (not record["has_intent"] or signal_count < 2):
             raise ValueError(
-                "Planted intent customer failed intent test: %s" % record["customer_id"]
+                "Planted intent customer failed intent test: {}".format(
+                    record["customer_id"]
+                )
             )
         if 111 <= number <= 120 and signal_count != 1:
-            raise ValueError("One-signal lookalike failed: %s" % record["customer_id"])
+            raise ValueError(
+                "One-signal lookalike failed: {}".format(record["customer_id"])
+            )
         if 121 <= number <= 130 and (signal_count < 2 or record["has_intent"]):
-            raise ValueError("Mortgage lookalike failed: %s" % record["customer_id"])
+            raise ValueError(
+                "Mortgage lookalike failed: {}".format(record["customer_id"])
+            )
         if number > 130 and signal_count > 1:
             raise ValueError(
-                "Ordinary customer has more than one signal: %s" % record["customer_id"]
+                "Ordinary customer has more than one signal: {}".format(
+                    record["customer_id"]
+                )
             )
 
     for tag, minimum in [
@@ -1850,44 +1855,48 @@ def validate_output(
                 or metrics["savings_growth"] < 7.5 * income
             ):
                 raise ValueError(
-                    "Savings signal margin failed for %s" % record["customer_id"]
+                    "Savings signal margin failed for {}".format(record["customer_id"])
                 )
         elif metrics["savings_rises"] > 7 and metrics["savings_growth"] > 4.5 * income:
             raise ValueError(
-                "Savings non-signal margin failed for %s" % record["customer_id"]
+                "Savings non-signal margin failed for {}".format(record["customer_id"])
             )
 
         if record["_signals"]["sig_rent"]:
             if metrics["rent_monthly_min"] < 0.32 * income:
                 raise ValueError(
-                    "Rent signal margin failed for %s" % record["customer_id"]
+                    "Rent signal margin failed for {}".format(record["customer_id"])
                 )
         elif number <= 130 and metrics["rent_monthly_min"] >= 0.18 * income:
             raise ValueError(
-                "Rent non-signal margin failed for %s" % record["customer_id"]
+                "Rent non-signal margin failed for {}".format(record["customer_id"])
             )
 
         if record["_signals"]["sig_property"] and metrics["property_count"] < 3:
             raise ValueError(
-                "Property signal margin failed for %s" % record["customer_id"]
+                "Property signal margin failed for {}".format(record["customer_id"])
             )
         if not record["_signals"]["sig_property"] and metrics["property_count"] > 0:
             raise ValueError(
-                "Property non-signal margin failed for %s" % record["customer_id"]
+                "Property non-signal margin failed for {}".format(record["customer_id"])
             )
         if (
             record["_reasons"]["zero_max_loan"]
             and metrics["obligations"] < 0.50 * income
         ):
             raise ValueError(
-                "Zero-loan obligation margin failed for %s" % record["customer_id"]
+                "Zero-loan obligation margin failed for {}".format(
+                    record["customer_id"]
+                )
             )
         if (
             record["_reasons"]["income_swing"]
             and metrics["largest_income_deviation"] < 0.45
         ):
             raise ValueError(
-                "Income swing planted margin failed for %s" % record["customer_id"]
+                "Income swing planted margin failed for {}".format(
+                    record["customer_id"]
+                )
             )
         if not record["_reasons"]["income_swing"] and income > 0:
             number = int(record["customer_id"][2:])
@@ -1897,8 +1906,9 @@ def validate_output(
                 and metrics["largest_income_deviation"] > 0.18
             ):
                 raise ValueError(
-                    "Income swing non-signal margin failed for %s"
-                    % record["customer_id"]
+                    "Income swing non-signal margin failed for {}".format(
+                        record["customer_id"]
+                    )
                 )
 
     employer_change_count = sum(
@@ -1940,7 +1950,7 @@ def validate_output(
 
     decision_counts = Counter(row["decision"] for row in customer_records)
     if decision_counts != Counter({"offer": 60, "refer": 30, "no_offer": 910}):
-        raise ValueError("Unexpected decision counts: %r" % decision_counts)
+        raise ValueError(f"Unexpected decision counts: {decision_counts!r}")
     for record in customer_records:
         if record["decision"] == "offer":
             if not isinstance(record["max_amount"], int) or record["rate_band"] not in [
@@ -1953,7 +1963,7 @@ def validate_output(
             raise ValueError("Non-offer decision must have null amount and rate band")
         for clause in record["deciding_clauses"]:
             if clause not in clauses:
-                raise ValueError("Unknown deciding clause %s" % clause)
+                raise ValueError(f"Unknown deciding clause {clause}")
 
     required_policy_values = [
         "45%",
@@ -1966,7 +1976,7 @@ def validate_output(
     ]
     for value in required_policy_values:
         if value not in policy_text:
-            raise ValueError("Policy is missing required value %s" % value)
+            raise ValueError(f"Policy is missing required value {value}")
 
     if set(params) != {
         "dti_max_pct",

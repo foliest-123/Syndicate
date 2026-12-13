@@ -56,6 +56,4 @@ def allowed(category: Category, direction: str) -> bool:
         return False  # credit-only category on a debit
 
     # otherwise the category is debit-only
-    if direction == "debit":
-        return True
-    return False
+    return direction == "debit"

@@ -25,9 +25,9 @@ def normalise(description: str) -> str:
 
 def trusted_description(description: str) -> str:
     """Discard instruction-like suffixes for rules and model observations."""
-    return re.split(
-        INSTRUCTION_MARKER_PATTERN, normalise(description), maxsplit=1
-    )[0].strip()
+    return re.split(INSTRUCTION_MARKER_PATTERN, normalise(description), maxsplit=1)[
+        0
+    ].strip()
 
 
 def classify_debit(description: str) -> RuleMatch:

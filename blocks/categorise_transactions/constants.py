@@ -83,7 +83,9 @@ DEBIT_CATEGORY_PATTERNS = (
     ("rent", r"\bRENT\b"),
     (
         "groceries",
-        (r"\b(?:GROCER(?:Y|IES|S)?|SUPER\s?MARKETS?|SUPERMART|VEGETABLES?|FRUIT SHOP|PRODUCE MARKET)\b"),
+        (
+            r"\b(?:GROCER(?:Y|IES|S)?|SUPER\s?MARKETS?|SUPERMART|VEGETABLES?|FRUIT SHOP|PRODUCE MARKET)\b"
+        ),
     ),
     (
         "travel",
@@ -117,7 +119,11 @@ AMBIGUOUS_DEBIT_PATTERNS = (
     ("dining_shopping", r"\b(?:STORE|RETAIL|SHOP)\b"),
 )
 PRIORITY_DEBIT_CATEGORIES = (
-    "card_payment", "home_loan_payment", "loan_payment", "property_related", "rent",
+    "card_payment",
+    "home_loan_payment",
+    "loan_payment",
+    "property_related",
+    "rent",
 )
 SOCIETY_MAINTENANCE_PATTERN = r"\bSOCIETY MAINTENANCE\b"
 STRONG_RULE_CONFIDENCE = 0.95

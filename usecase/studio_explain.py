@@ -23,32 +23,58 @@ Amounts are in INR; format them with Indian digit grouping. No headings, no JSON
 
 
 def explanation_prompt(record: dict[str, Any]) -> list[Message]:
-    return [Message(role="user", content="Decision record:\n" + json.dumps(record, ensure_ascii=False, indent=2))]
+    return [
+        Message(
+            role="user",
+            content="Decision record:\n"
+            + json.dumps(record, ensure_ascii=False, indent=2),
+        )
+    ]
 
 
-def stream_explanation(model: Model, record: dict[str, Any], max_tokens: int = 600) -> Iterator[str]:
+def stream_explanation(
+    model: Model, record: dict[str, Any], max_tokens: int = 600
+) -> Iterator[str]:
     """Yield text pieces as the provider produces them; providers without streaming yield one piece."""
     messages = explanation_prompt(record)
     turns = [{"role": m.role, "content": m.content} for m in messages]
     client: Any = getattr(model, "_client", None)
     if isinstance(model, AnthropicModel) and client is not None:
-        with client.messages.stream(model=model.model_id, max_tokens=max_tokens, system=SYSTEM, messages=turns) as stream:
+        with client.messages.stream(
+            model=model.model_id, max_tokens=max_tokens, system=SYSTEM, messages=turns
+        ) as stream:
             yield from stream.text_stream
         return
     if isinstance(model, OpenAIModel) and client is not None:
         if model.provider == "azure":
             # Chat Completions streams on every Azure deployment, including ones whose Responses API returns empty stubs.
-            chunks = client.chat.completions.create(model=model.model_id, stream=True, max_completion_tokens=max_tokens,
-                                                    messages=[{"role": "system", "content": SYSTEM}, *turns])
+            chunks = client.chat.completions.create(
+                model=model.model_id,
+                stream=True,
+                max_completion_tokens=max_tokens,
+                messages=[{"role": "system", "content": SYSTEM}, *turns],
+            )
             for chunk in chunks:
-                if chunk.choices and chunk.choices[0].delta and chunk.choices[0].delta.content:
+                if (
+                    chunk.choices
+                    and chunk.choices[0].delta
+                    and chunk.choices[0].delta.content
+                ):
                     yield chunk.choices[0].delta.content
             return
-        events = client.responses.create(model=model.model_id, instructions=SYSTEM, input=turns,
-                                         max_output_tokens=max_tokens, stream=True)
+        events = client.responses.create(
+            model=model.model_id,
+            instructions=SYSTEM,
+            input=turns,
+            max_output_tokens=max_tokens,
+            stream=True,
+        )
         for event in events:
             if getattr(event, "type", "") == "response.output_text.delta":
                 yield event.delta
         return
-    yield model.complete([Message(role="system", content=SYSTEM), *messages], max_tokens=max_tokens,
-                         purpose="explain decision").text
+    yield model.complete(
+        [Message(role="system", content=SYSTEM), *messages],
+        max_tokens=max_tokens,
+        purpose="explain decision",
+    ).text
