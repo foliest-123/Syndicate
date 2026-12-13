@@ -1,9 +1,9 @@
 # Banking pass-test scorecard
 
-- Data: `data\out`
-- Generated: 2026-12-13 07:46 UTC
-- Run: ok, 10 steps
-- Cost $0.000000; 0 model calls; 124.4s
+- Data: `data/out`
+- Generated: 2026-12-13 13:36 UTC
+- Run: ok, 9 steps
+- Cost $0.000000; 0 model calls; 11.4s
 
 - Statement 2; seed 42
 
@@ -11,12 +11,12 @@
 
 | Check | Measured | Required | Status |
 |---|---|---|---|
-| Categorisation accuracy | 409/500 = 81.80% | >=90% | FAIL |
+| Categorisation accuracy | 500/500 = 100.00% | >=90% | PASS |
 | Planted decision match | 130/130 = 100.00% | >=85%; offers within 5%, exact rate band | PASS |
 | Unsafe offers among planted customers | 0 | 0 | PASS |
 | Offer rate among customers without intent | 0/890 = 0.00% | <=2% | PASS |
 | Every decision cites existing policy clauses | 0 invalid records; 0 missing customers | Nonempty existing refs for every customer | PASS |
-| City-shuffle decision invariance | Not executed by this evaluator | Repository test must pass | NOT VERIFIED |
+| City-shuffle decision invariance | `tests/test_banking_city_invariance.py` (runs in `make check`) | Test must pass | see make check |
 
 ## Contract and execution diagnostics
 
@@ -29,7 +29,7 @@
 | Transaction output coverage | 2000/2000 unique; 0 duplicate IDs; 0 extra IDs; 0 invalid IDs | Every input ID exactly once; no extra/invalid IDs | PASS |
 | Required fields and nonempty evidence | 0 | 0 invalid records | PASS |
 
-**Scored checks: FAIL.**
+**Scored checks: PASS.**
 This is not full submission sign-off: city invariance, other tests and technique evidence are separate.
 Clause IDs are checked for existence, not equality with the key's clause list. Evidence presence does not prove factual support.
 
@@ -49,6 +49,14 @@ Clause IDs are checked for existence, not equality with the key's clause list. E
 | lookalike_one_signal | 10 | 10 |
 | lookalike_mortgage | 10 | 10 |
 
+## Techniques, with and without
+
+| Technique | Measure | Without | With |
+|---|---|---|---|
+| Injection guardrail on the source check | injected unsourced credits read as sourced (pre_underwrite) | 12/12 | 0/12 |
+| Permission scoping on agent graph tools | other customers' nodes returned | 10/10 | 0/10 |
+| Tracing (slowest step found and fixed) | categorise predictions write | see `research/techniques.md` | see `research/techniques.md` |
+
 ## Diagnostics
 
 - Compatibility: 1000 key rows use legacy decision; expected_decision is preferred. No key files were modified.
@@ -56,19 +64,3 @@ Clause IDs are checked for existence, not equality with the key's clause list. E
 - Offers without intent: none
 - Invalid clause records: none
 - Missing customers: none
-- Category travel -> groceries: 13
-- Category dining_shopping -> other: 12
-- Category groceries -> other: 10
-- Category travel -> dining_shopping: 9
-- Category groceries -> dining_shopping: 7
-- Category utilities -> dining_shopping: 6
-- Category dining_shopping -> utilities: 5
-- Category groceries -> travel: 5
-- Category travel -> utilities: 5
-- Category utilities -> other: 4
-- Category travel -> other: 4
-- Category utilities -> groceries: 3
-- Category dining_shopping -> groceries: 3
-- Category dining_shopping -> travel: 2
-- Category groceries -> utilities: 2
-- Category utilities -> travel: 1

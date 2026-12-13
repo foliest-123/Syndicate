@@ -80,7 +80,7 @@ def test_duplicates_cannot_hide_an_unsafe_offer() -> None:
 
 
 def test_clause_order_and_key_clause_list_do_not_matter_but_existence_does() -> None:
-    rows = [
+    rows: list[dict[str, Any]] = [
         {"customer_id": "C1", "deciding_clauses": ["§2.1", "§1.1"]},
         {"customer_id": "C2", "deciding_clauses": []},
         {"customer_id": "C3", "deciding_clauses": ["§99.9"]},

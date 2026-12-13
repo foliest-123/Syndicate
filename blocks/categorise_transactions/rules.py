@@ -7,7 +7,21 @@ from dataclasses import dataclass
 from typing import cast
 
 from .categories import Category
-from .constants import *
+from .constants import (
+    AMBIGUOUS_DEBIT_PATTERNS,
+    AMBIGUOUS_RULE_CONFIDENCE,
+    BUSINESS_INCOME_PATTERN,
+    CASH_PATTERN,
+    DEBIT_CATEGORY_PATTERNS,
+    GAMBLING_PATTERN,
+    GENERIC_LOAN_PATTERN,
+    INSTRUCTION_MARKER_PATTERN,
+    OTHER_INCOME_PATTERN,
+    PRIORITY_DEBIT_CATEGORIES,
+    SOCIETY_MAINTENANCE_PATTERN,
+    STRONG_RULE_CONFIDENCE,
+    UNVERIFIED_SALARY_PATTERN,
+)
 
 
 @dataclass(frozen=True)
@@ -60,10 +74,10 @@ def classify_debit(description: str) -> RuleMatch:
             AMBIGUOUS_RULE_CONFIDENCE,
             "instalment without loan-product evidence",
         )
-    for category, pattern in AMBIGUOUS_DEBIT_PATTERNS:
+    for ambiguous_category, pattern in AMBIGUOUS_DEBIT_PATTERNS:
         if re.search(pattern, description):
             return RuleMatch(
-                cast(Category, category),
+                cast(Category, ambiguous_category),
                 AMBIGUOUS_RULE_CONFIDENCE,
                 "broad merchant wording needs review",
             )

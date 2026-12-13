@@ -42,9 +42,12 @@ from __future__ import annotations
 import argparse
 import csv
 import importlib
+import shutil
 import sys
+import tempfile
 import time
 import traceback
+import weakref
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -289,6 +292,7 @@ def run_usecase(
     loaded: list[str] = []
     if data_dir.is_dir():
         loaded = store.load_dir(data_dir)
+        loaded += _load_root_documents(store, data_dir)
         log(f"Data: {data_dir} -> {', '.join(loaded) or 'no data files'}")
     if not loaded:
         # A typo in DATA_DIR must not produce an empty results.json and exit 0.
@@ -430,6 +434,30 @@ def run_usecase(
         if isinstance(summary, str) and summary:
             log("\n" + summary.rstrip() + "\n")
     return _finish(result, usecase, runs_dir, write_record, log, total=total)
+
+
+ROOT_DOCUMENTS = "root"
+
+
+def _load_root_documents(store: Store, data_dir: Path) -> list[str]:
+    """Expose top-level DATA_DIR/*.md files as store.documents("root").
+
+    Store.load_dir() reads .md files only inside a subfolder. Our generator puts
+    the policy in DATA_DIR/policy/, but data/SCHEMA.md C2's default is
+    DATA_DIR/credit_policy.md, which the other team's generator may use. The root
+    files are copied into a private temporary folder named "root" and loaded from
+    there, so blocks still read them only through ctx.store and contract/ is
+    unchanged. SQL file access stays disabled. The copy is removed with the store.
+    """
+    docs = sorted(p for p in data_dir.glob("*.md") if p.is_file())
+    if not docs:
+        return []
+    holder = Path(tempfile.mkdtemp(prefix="usecase-docs-"))
+    weakref.finalize(store, shutil.rmtree, holder, True)
+    (holder / ROOT_DOCUMENTS).mkdir()
+    for path in docs:
+        shutil.copyfile(path, holder / ROOT_DOCUMENTS / path.name)
+    return store.load_dir(holder)
 
 
 def _totals(record: RunRecord) -> None:

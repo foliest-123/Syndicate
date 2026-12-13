@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import contextlib
 import copy
 import json
 import re
@@ -318,43 +319,13 @@ def brief(value: Any) -> Any:
 
 
 def snapshot(job: dict[str, Any]) -> dict[str, Any]:
-    view = copy.deepcopy(
+    return copy.deepcopy(
         {
             key: value
             for key, value in job.items()
             if key != "records" and not key.startswith("_")
         }
     )
-    # The officer approves in the Report after the run, so the approval step follows the offers' approval state
-    offers = (job.get("_approval_batch") or {}).get("source", {}).get("offers", [])
-    if offers:
-        states = job.get("_offer_states", {})
-        approved = [
-            states[o["customer_id"]]
-            for o in offers
-            if states.get(o["customer_id"], {}).get("status") == "written"
-        ]
-        reviewers = sorted(
-            {state["reviewer"] for state in approved if state.get("reviewer")}
-        )
-        for step in view["steps"]:
-            if (
-                step.get("block") is None
-                and step.get("stage") == "Approve"
-                and step.get("status") in ("pending", "ok")
-            ):
-                if len(approved) == len(offers):
-                    step.update(
-                        status="ok",
-                        error=None,
-                        approval=f"All {len(offers)} offers approved by {', '.join(reviewers)}",
-                    )
-                else:
-                    step.update(
-                        status="pending",
-                        approval=f"{len(approved)} of {len(offers)} offers approved",
-                    )
-    return view
 
 
 def approval_context(job: dict[str, Any]) -> dict[str, bool]:

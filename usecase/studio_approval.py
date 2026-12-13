@@ -17,8 +17,8 @@ from typing import Any
 
 from contract.block import BlockContext
 from contract.store import Outbox, Store
-from usecase.run import ROOT, load_block
-from usecase.studio_paths import OUTBOX, STATE, STUDIO_RUNS, relative
+from usecase.run import ROOT as ROOT  # re-exported: tests patch it
+from usecase.run import load_block as load_block
 
 
 class ApprovalConflict(ValueError):
@@ -189,7 +189,7 @@ def atomic_write(path: Path, text: str) -> None:
     """Each individual offer/receipt is replaced atomically, never half-written."""
     if (
         path.is_symlink()
-        or not path.resolve().is_relative_to(STATE)
+        or not path.resolve().is_relative_to(ROOT.resolve())
         or path.resolve().parent != path.parent.resolve()
     ):
         raise ApprovalConflict("Refusing a redirected output file")
@@ -345,7 +345,9 @@ def approve_and_write(
             "receipt_path": None,
         }
     action_id = uuid.uuid4().hex
-    audit_path = STUDIO_RUNS / job["id"] / "approvals" / f"{action_id}.json"
+    audit_path = (
+        ROOT / "runs" / "studio" / job["id"] / "approvals" / f"{action_id}.json"
+    )
     receipt: dict[str, Any] = {
         "id": action_id,
         "run_id": job["id"],
@@ -391,7 +393,7 @@ def approve_and_write(
         "written_customer_ids": written,
         "already_written_customer_ids": already_written,
         "failed": failed,
-        "receipt_path": relative(audit_path),
+        "receipt_path": str(audit_path.relative_to(ROOT)),
     }
 
 
@@ -453,7 +455,9 @@ def revoke_approval(
         plan.append((cid, state, path))
     now = datetime.now(UTC).isoformat()
     action_id = uuid.uuid4().hex
-    audit_path = STUDIO_RUNS / job["id"] / "approvals" / f"{action_id}.json"
+    audit_path = (
+        ROOT / "runs" / "studio" / job["id"] / "approvals" / f"{action_id}.json"
+    )
     receipt: dict[str, Any] = {
         "id": action_id,
         "run_id": job["id"],
@@ -476,5 +480,5 @@ def revoke_approval(
         states[cid] = {"status": "pending", "revoked_by": reviewer, "revoked_at": now}
     return {
         "revoked_customer_ids": [cid for cid, _, _ in plan],
-        "receipt_path": relative(audit_path),
+        "receipt_path": str(audit_path.relative_to(ROOT)),
     }
