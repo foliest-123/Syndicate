@@ -30,3 +30,8 @@ Thumbs.db
 
 # Dependencies
 node_modules/
+
+# Azure deploy package (deploy/azure/package.py)
+deploy/azure/studio.zip
+# Web app build output (npm run build); deploy/azure/package.py adds it to the deploy package
+frontend/roizor-studio/dist/
