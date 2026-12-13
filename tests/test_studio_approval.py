@@ -16,6 +16,7 @@ def review_job(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any
     original_loader = approval.load_block
     original_root = approval.ROOT
     monkeypatch.setattr(approval, "ROOT", tmp_path)
+    monkeypatch.setattr(approval, "STATE", tmp_path)
     monkeypatch.setattr(
         approval,
         "load_block",
