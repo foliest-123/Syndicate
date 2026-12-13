@@ -4,9 +4,12 @@ This document explains every block in the retail-banking home-loan workflow, apa
 
 ## The workflow at a glance
 
-The default workflow runs these steps in order:
+The default workflow branches after validation, because Build customer graph needs only the raw data:
 
-Trigger → Validate banking data → Categorise transactions → Calculate customer KPIs → Detect home-loan intent → Build customer graph → Pre-underwrite customers → Check credit policy → Prepare officer review → Credit officer approval → Prepare approved offers
+```
+Trigger → Validate banking data ─┬─ Categorise transactions → Calculate customer KPIs → Detect home-loan intent ─┬─ Pre-underwrite customers → Check credit policy → Prepare officer review → Credit officer approval → Prepare approved offers
+                                 └─ Build customer graph ─────────────────────────────────────────────────────────┘
+```
 
 The steps fall into four stages:
 

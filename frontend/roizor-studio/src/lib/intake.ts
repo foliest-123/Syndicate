@@ -146,9 +146,30 @@ export function starterGraph(spec: Pick<Spec, "kind" | "values"> & Partial<Pick<
   const list = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
   const trigger = node("trigger", 0, 40, { when: str("frequency") || str("cadence") || null });
   if (spec.area === "retail-banking") {
-    // The default banking flow, ready to test run: every implemented block in order, which the user can then edit
-    const chain = [trigger, ...BANKING_DEFAULT.map((type, i) => node(type, i + 1, 40))];
-    return { nodes: chain, edges: chain.slice(1).map((n, i) => edge(chain[i], n)) };
+    // The default banking flow, ready to test run, which the user can then edit. Build customer graph reads only the
+    // validated raw data, so it runs alongside Categorise → KPIs → Intent; both branches join at Pre-underwrite
+    const [validate, categorise, kpis, intent, graph, underwrite, ...tail] = BANKING_DEFAULT;
+    const val = node(validate, 1, 40);
+    const c = node(categorise, 2, 40);
+    const k = node(kpis, 3, 40);
+    const i = node(intent, 4, 40);
+    const g = node(graph, 3, 280);
+    const u = node(underwrite, 5, 40);
+    const rest = tail.map((type, n) => node(type, 6 + n, 40));
+    const serial = [u, ...rest];
+    return {
+      nodes: [trigger, val, c, k, i, g, ...serial],
+      edges: [
+        edge(trigger, val),
+        edge(val, c),
+        edge(c, k),
+        edge(k, i),
+        edge(i, u),
+        edge(val, g),
+        edge(g, u),
+        ...serial.slice(1).map((n, j) => edge(serial[j], n)),
+      ],
+    };
   }
   if (!kindOf(spec.kind).changesSystem) {
     const channel = str("channel");
