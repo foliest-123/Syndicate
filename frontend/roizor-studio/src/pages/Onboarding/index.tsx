@@ -335,7 +335,7 @@ export default function OnboardingPage() {
       subjectsPicked: false,
       title: titleFrom(goal, kind),
       owner: "",
-      graph: starterGraph({ kind: kind.id, values }),
+      graph: starterGraph({ kind: kind.id, values, area: area.id }),
     });
     navigate("/");
   };
@@ -501,3 +501,4 @@ export default function OnboardingPage() {
     </div>
   );
 }
+

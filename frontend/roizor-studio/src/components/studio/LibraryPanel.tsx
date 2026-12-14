@@ -33,6 +33,7 @@ import { kpiIcon } from "@/lib/kpiIcon";
 import { Icon } from "./Icon";
 import { PanelSection } from "./PropertiesPanel";
 import { KindTile } from "./StepNode";
+import { bankingKpiDetails } from "@/data/syndicate";
 import { FieldHead, SpecField } from "./SpecFields";
 
 /**
@@ -278,7 +279,7 @@ export function SubjectDetails({ area, areaName, covered, action, onClose }: {
             return (
               <li key={k} className="details__row">
                 <Icon icon={kpiIcon(k)} size={15} className="details__dim" />
-                <span>{k}</span>
+                <span>{k}{area.id.startsWith("banking-") && bankingKpiDetails[k] && <span className="banking-kpi-detail"><span>{bankingKpiDetails[k].description}</span><code>{bankingKpiDetails[k].field}</code></span>}</span>
                 {asked && <Badge tone="success" className="details__aside">Asked for</Badge>}
               </li>
             );

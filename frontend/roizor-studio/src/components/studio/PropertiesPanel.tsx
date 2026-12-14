@@ -136,7 +136,7 @@ function ConnectionRow({ edge, other, direction, onGo, onRemove }: { edge: FlowE
   );
 }
 
-export function PropertiesPanel({ flow, node, onClose }: { flow: Flow; node: FlowNode; onClose: () => void }) {
+export function PropertiesPanel({ flow, node, onClose, runDetails }: { flow: Flow; node: FlowNode; onClose: () => void; runDetails?: ReactNode }) {
   const { graph } = flow;
   const [output, setOutput] = useState<"schema" | "example">("schema");
   const def = defOf(node);
@@ -235,7 +235,7 @@ export function PropertiesPanel({ flow, node, onClose }: { flow: Flow; node: Flo
         </PanelSection>
 
         {/* What it hands on: for whoever builds the next step, so it starts folded */}
-        <section className="psec" aria-label="Output">
+        {runDetails ?? <section className="psec" aria-label="Output">
           <details className="psec__fold">
             <summary className="psec__summary">
               <Icon icon={ChevronRightIcon} size={14} className="psec__chev" />
@@ -258,7 +258,7 @@ export function PropertiesPanel({ flow, node, onClose }: { flow: Flow; node: Flo
               <CodeBlock code={output === "schema" ? out.schema : out.example} language="json" wrap maxHeight={320} />
             </div>
           </details>
-        </section>
+        </section>}
       </ScrollArea>
 
       <footer className="panel__nav">

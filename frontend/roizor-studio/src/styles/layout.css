@@ -1138,3 +1138,37 @@ h1, h2, h3, h4 { margin: 0; }
 }
 .actions__more:hover { text-decoration: underline; }
 .actions__more:focus-visible { outline: 2px solid var(--page-focus); outline-offset: 2px; border-radius: 2px; }
+
+/* Syndicate uses the Studio shell, cards and theme tokens with a fixed workflow. */
+.syndicate__subject { border-bottom: 1px solid var(--page-line); padding: 10px 0; font-size: 13px; }
+.syndicate__subject summary { cursor: pointer; font-weight: 600; }
+.syndicate__subject ul { padding-left: 18px; }
+.syndicate__subject li { margin: 12px 0; }
+.syndicate__panel { padding: 20px; border: 1px solid var(--page-line); border-radius: 12px; background: var(--page-surface); color: var(--page-ink); }
+.syndicate__panel h2 { font-size: 17px; margin: 0 0 12px; }
+.syndicate__panel h3 { font-size: 14px; margin-top: 24px; }
+.syndicate__panel p { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.syndicate__panel fieldset { margin: 20px 0; padding: 0; border: 0; }
+.syndicate__panel legend { font-weight: 600; margin-bottom: 16px; }
+.syndicate__panel label { display: block; font-size: 13px; margin: 12px 0; }
+.syndicate__panel select { display: block; width: 100%; padding: 9px; margin-top: 6px; border: 1px solid var(--page-line); border-radius: 8px; background: var(--page-surface); color: var(--page-ink); font: inherit; }
+.syndicate__panel .syndicate__check { display: flex; gap: 8px; align-items: center; }
+.syndicate__notice { padding: 12px; border: 1px solid var(--page-line); border-radius: 10px; background: var(--page-surface); font-size: 13px; overflow-wrap: anywhere; }
+.syndicate pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; font-size: 12px; padding: 16px; border-radius: 8px; background: var(--page-app); }
+.syndicate__metrics { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.syndicate__metrics > div { display: grid; gap: 8px; border: 1px solid var(--page-line); border-radius: 10px; padding: 16px; min-width: 140px; }
+.syndicate__metrics span { font-size: 12px; color: var(--page-muted); }
+.syndicate__metrics strong { font-size: 24px; }
+.syndicate__actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; font-size: 13px; }
+.syndicate__table { overflow-x: auto; }
+.syndicate table { border-collapse: collapse; width: 100%; font-size: 13px; text-align: left; }
+.syndicate th, .syndicate td { border-bottom: 1px solid var(--page-line); padding: 12px; white-space: nowrap; }
+.banking-studio__results { flex: 1; min-width: 0; overflow: auto; }
+.banking-model-settings { display: grid; gap: 12px; margin-top: 16px; }
+.banking-offer-review { margin-top: 24px; }
+.banking-offer-review .ui-crd { margin: 16px 0; }
+.banking-offer-review .syndicate__table { max-height: 480px; overflow: auto; }
+.banking-offer-review table { border-collapse: collapse; width: 100%; font-size: 13px; text-align: left; }
+.banking-offer-review th, .banking-offer-review td { border-bottom: 1px solid var(--page-line); padding: 12px; vertical-align: top; }
+.banking-kpi-detail { display: grid; gap: 4px; font-size: 12px; color: var(--page-muted); margin-top: 4px; }
+@media (max-width: 800px) { .syndicate .app-header { height: auto; min-height: 52px; display: flex; flex-wrap: wrap; padding: 12px; } }

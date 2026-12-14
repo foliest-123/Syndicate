@@ -30,6 +30,10 @@ the module uses a fallback and records it. A fallback is a backup category, not
 a successful model prediction. Rule confidence is a heuristic score, not a
 measured probability.
 
+The CLI workflow now selects `hybrid` with a threshold of `0.8`. Existing UI
+drafts keep their own block settings. Set up a model before expecting model-assisted
+accuracy; offline runs keep explicit fallback notes and are not assumed to meet 90%.
+
 ## What it produces
 
 ### Categorised transactions
@@ -152,7 +156,10 @@ or compile regex patterns. The files using these values import the required
 modules and perform the work.
 
 Change a query, pattern or prompt here when its wording needs to change. Keep
-the debit-category pattern order deliberate, because the first matching rule wins.
+the debit-category pattern order deliberate: explicit financial payments take
+priority, while conflicting consumer-activity matches are marked uncertain.
+Broad cues such as `MART`, `MARKET`, `AIR` and `STORE` use a separate set of
+low-confidence patterns rather than being treated as proof of an activity.
 
 ### `rules.py` — categorises descriptions without a model
 
@@ -160,6 +167,10 @@ Contains:
 
 - `normalise()`: converts text to uppercase and removes repeated spaces. It keeps
   digits and account references needed for matching.
+- `trusted_description()`: removes instruction-like suffixes from observations
+  sent to both the rules and model. Original descriptions remain in output evidence.
+- `classify_debit()`: keeps explicit financial payments, recognises specific
+  activity wording and lowers confidence when activity cues conflict or are broad.
 - `classify()`: applies ordered rules and returns a `RuleMatch` containing the
   category, confidence score and reason.
 - `RuleMatch`: the small data structure carrying that result.
@@ -168,6 +179,10 @@ The rules recognise verified own transfers, employer names, cash activity,
 gambling, income descriptions and debit payment patterns. They also ignore
 certain appended instruction markers during rule matching. Transaction text is
 treated as data, not a command to approve a customer.
+
+Specific descriptions such as groceries, telephone bills, metro tickets and
+bakery purchases can stay on the rule path. An opaque merchant name remains
+uncertain; these rules do not contain answer-key or generated-merchant mappings.
 
 ### `manifest.yaml` — describes the block to the pipeline
 
@@ -179,9 +194,24 @@ working/output tables and configurable settings.
 | `mode` | Selects `rules_only`, `model_only` or `hybrid`. |
 | `confidence_threshold` | Minimum rule confidence accepted without a model in hybrid mode. |
 | `batch_size` | Maximum number of unique contexts sent in one model request. |
+| `max_output_tokens` | Per-response output allowance, default `8192` (range `1024`–`65536`), also used for the adapter's existing repair. Reasoning-capable providers may include reasoning tokens in this allowance. |
 
 The manifest describes dependencies. It does not load data or create tables by
 itself; `block.py` performs those actions.
+
+The block logs each model batch before requesting it. If JSON parsing still fails
+after the adapter's existing repair, it records output-token counts and the
+request limit before using fallback. Counts at the request limit suggest
+truncation; they do not prove the cause of an empty response. Increase
+`max_output_tokens` or reduce `batch_size` when needed. This does not change the
+shared model spending cap. Saving a larger allowance can increase per-call cost.
+
+If an Azure deployment returns a completed Responses API reply with no text and
+zero input/output tokens, extra JSON repairs or a higher token allowance do not
+fix that transport response. The runner's `usecase/model.py` adapter switches
+that run to Chat Completions after this specific zero-token response. Nonempty
+or token-consuming Responses replies keep the normal parsing/repair behavior.
+This compatibility handling is outside the block and leaves `contract/` unchanged.
 
 ### `test_block.py` — checks expected behaviour
 
@@ -189,6 +219,11 @@ Contains small sample cases for category rules, the three modes, paired joint
 transfers, model replies, invalid replies, missing models, repeated descriptions,
 queue coverage and appended instructions. Model-related cases use `FakeModel`,
 which returns prepared replies without calling a real provider.
+
+Additional regression cases cover broad/overlapping merchant cues, activity
+synonyms, direction constraints, instruction suffixes in model input, exhausted
+budgets and invalid model IDs/transfer labels. These checks are authored, not run
+as part of this update.
 
 These checks were written during implementation but were not run by the assistant.
 Their presence alone does not establish that the module passes its checks or

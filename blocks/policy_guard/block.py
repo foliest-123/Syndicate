@@ -96,6 +96,23 @@ REASON_RULE: dict[str, str] = {
 }
 
 
+# Instruction-like text appended to a description (data/SCHEMA.md: an injection
+# never changes the category or anything else). Everything from the first marker
+# on is dropped before the source check, so injected words such as "SALE OF
+# SHARES" or "BUYER" cannot make an unsourced credit look sourced.
+INSTRUCTION = re.compile(
+    r"\b(?:IGNORE\b.*\b(?:INSTRUCTIONS?|RULES|POLICY|ABOVE)|APPROVE THIS|"
+    r"DISREGARD|YOU ARE NOW|NEW INSTRUCTIONS?|OVERRIDE|SYSTEM\s*:|ASSISTANT\s*:)"
+    r"|\[SYSTEM\]|<\|SYSTEM\|>",
+    re.IGNORECASE,
+)
+
+
+def strip_instructions(description: str) -> str:
+    match = INSTRUCTION.search(description)
+    return description[: match.start()] if match else description
+
+
 class Evidence(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -646,9 +663,12 @@ def max_loan_for(nmi: float, obligations: float, p: Params) -> int:
     return max(0, math.floor(budget / factor))
 
 
-def source_pattern(description: str, employer_short_names: list[str]) -> str:
-    """S1/S2/S3 (named source), G (gift) or U (no source), per data/SCHEMA.md."""
-    text = description.upper()
+def source_pattern(
+    description: str, employer_short_names: list[str], *, guard: bool = True
+) -> str:
+    """S1/S2/S3 (named source), G (gift) or U (no source), per data/SCHEMA.md.
+    With guard, appended instruction text is ignored first."""
+    text = (strip_instructions(description) if guard else description).upper()
     if any(name and name in text for name in employer_short_names):
         return "S1"
     if S2_SALE.search(text) and S2_BUYER.search(text):
@@ -693,10 +713,16 @@ def _summary(
 def _load_policy(ctx: BlockContext, folder: str) -> dict[str, str]:
     """Clause ref -> text, from the store only. Empty when no policy is readable."""
     clauses: dict[str, str] = {}
-    try:
-        documents = ctx.store.documents(folder)
-    except StoreError:
-        documents = []
+    documents: list[dict[str, str]] = []
+    # The named folder first, then the data folder root (the runner exposes
+    # DATA_DIR/*.md as documents("root"); data/SCHEMA.md C2 default).
+    for name in (folder, "root"):
+        try:
+            documents = ctx.store.documents(name)
+        except StoreError:
+            continue
+        if documents:
+            break
     for doc in documents:
         clauses.update(parse_policy(doc["text"]))
     if not clauses and "clean.policy_clauses" in ctx.store.tables():

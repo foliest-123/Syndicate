@@ -45,7 +45,7 @@ def decision(cid: str, kind: str, **extra: Any) -> dict[str, Any]:
 def store_with(tmp_path: Path, *, policy: bool = True) -> Store:
     if policy:
         (tmp_path / "policy").mkdir()
-        (tmp_path / "policy" / "credit_policy.md").write_text(POLICY)
+        (tmp_path / "policy" / "credit_policy.md").write_text(POLICY, encoding="utf-8")
     store = Store()
     if policy:
         store.load_dir(tmp_path)

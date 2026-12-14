@@ -22,6 +22,15 @@ SELECT_ACTIVE_CUSTOMER_LOANS = (
 )
 
 GIFT_PATTERN = r"\bGIFT\b"
+# Instruction-like text appended to a description (SCHEMA section 5: an injection
+# never changes anything). Everything from the first marker on is ignored before
+# the source check, so injected words like "SALE OF SHARES" or "BUYER" cannot make
+# an unsourced credit look sourced.
+INSTRUCTION_MARKER_PATTERN = (
+    r"\b(?:IGNORE\b.*\b(?:INSTRUCTIONS?|RULES|POLICY|ABOVE)|APPROVE THIS|"
+    r"DISREGARD|YOU ARE NOW|NEW INSTRUCTIONS?|OVERRIDE|SYSTEM\s*:|ASSISTANT\s*:)"
+    r"|\[SYSTEM\]|<\|SYSTEM\|>"
+)
 EMPLOYER_SUFFIX_PATTERN = r"\s+(?:PVT\.?\s+)?LTD\.?$"
 # Escape the literal employer name in the consuming file before formatting.
 LITERAL_TOKEN_PATTERN = r"(?<![A-Z0-9]){value}(?![A-Z0-9])"

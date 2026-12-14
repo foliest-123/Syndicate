@@ -22,7 +22,19 @@ from .calculations import (
     collect_source_evidence,
     count_property_payments,
 )
-from .constants import *
+from .constants import (
+    BUILD_ACCOUNT_HOLDERS,
+    COUNT_CUSTOMER_KPIS,
+    EMPTY_CUSTOMER_KPIS,
+    FIXED_PARAMS,
+    JSON_COLUMNS,
+    KPI_COLUMNS,
+    SELECT_ACCOUNTS,
+    SELECT_BUREAU_LOANS,
+    SELECT_BUREAU_SUMMARY,
+    SELECT_CUSTOMERS,
+    SELECT_TRANSACTIONS,
+)
 from .models import (
     Account,
     BureauLoan,
@@ -198,7 +210,10 @@ class ComputeKpis(Block[ComputeKpisInput, ComputeKpisOutput]):
             if transaction_account is None:
                 raise ValueError("Transaction references an unknown account")
 
-            if row.date < transaction_account.opened_on or row.date > metadata.as_of_date:
+            if (
+                row.date < transaction_account.opened_on
+                or row.date > metadata.as_of_date
+            ):
                 raise ValueError(
                     "Transaction falls outside account opening / decision dates"
                 )

@@ -1,43 +1,47 @@
 # yaml-language-server: $schema=../../contract/manifest.schema.json
-{
-  "name": "send_offer",
-  "version": "0.1.0",
-  "description": "STUB: Plan or write only unchanged explicitly approved home-loan offers.",
-  "use_when": [
-    "Plan or write only unchanged explicitly approved home-loan offers."
-  ],
-  "not_for": [
-    "Production use until the implementation and block-specific checks are complete."
-  ],
-  "inputs": [
-    {
-      "name": "offers",
-      "type": "list[OfferRecord]"
-    }
-  ],
-  "outputs": [
-    {
-      "name": "planned_customer_ids",
-      "type": "list[str]"
-    },
-    {
-      "name": "written_customer_ids",
-      "type": "list[str]"
-    },
-    {
-      "name": "skipped_customer_ids",
-      "type": "list[str]"
-    }
-  ],
-  "data_needed": [
-    "approved offer inputs and verified officer approval context"
-  ],
-  "writes": [
-    "outbox/offer_<customer_id>.json"
-  ],
-  "needs_approval": true,
-  "settings": {},
-  "use_case_types": [
-    "decision_intelligence"
-  ]
-}
+name: send_offer
+version: 0.2.0
+description: >
+  Writes approved offers to the outbox, one JSON file per customer
+  (offer_<customer_id>.json). Runs only after an approval: the runner gates it
+  (needs_approval). Sends an offer only if its terms still hash to the
+  decision_version the approver saw, so changed terms are never sent on an old
+  approval. Everything else is skipped with a reason. A dry run plans the files
+  and writes nothing.
+use_when:
+  - Approved offers from a batch must go out, and only the exact terms that were approved.
+  - A Decision Intelligence use case needs its final "act" step to write to the outbox.
+not_for:
+  - Deciding or checking offers; run the guard and the approval batch before it.
+  - Sending anything outside the machine. It only writes local outbox files.
+  - Records without a decision_version (not from an approval batch such as approval_gate).
+inputs:
+  - name: offers
+    type: list[OfferRecord]
+    description: The approval batch (customer_id, terms, deciding_clauses, evidence, decision_version).
+outputs:
+  - name: planned_customer_ids
+    type: list[str]
+    description: Offers that would be written (dry run).
+  - name: written_customer_ids
+    type: list[str]
+    description: Offers written to the outbox (live run).
+  - name: skipped_customer_ids
+    type: list[str]
+  - name: skipped
+    type: list[SkippedOffer]
+    description: Each skipped record with its reason (not_an_offer, no_intent, invalid_terms, missing_version, stale_terms, stale_approval, duplicate, no_outbox).
+  - name: summary
+    type: str
+data_needed:
+  - "the approval batch: offers with decision_version"
+  - "meta.json (optional): params.bank_name, params.tenor_years and as_of_date, shown in each offer file"
+writes:
+  - outbox/offer_<customer_id>.json
+needs_approval: true
+settings:
+  file_prefix:
+    default: offer_
+    description: File name prefix; the file is <file_prefix><customer_id>.json.
+use_case_types:
+  - decision_intelligence

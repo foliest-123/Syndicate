@@ -1,0 +1,61 @@
+description,direction,category,source
+NEFT/SAL NOV26/KESTRELWORKS TECHNOLOGIES,credit,salary,schema
+ACH/SALARY OCT/BLUEFINCH LOGISTICS LTD,credit,salary,schema
+NEFT/INV-2231/VELMORA TRADERS,credit,business_income,schema
+POS SETTLEMENT/MID 448120/TEALBROOK GARMENTS,credit,business_income,schema
+INT.PD:SB:01-07-26 TO 30-09-26,credit,other_income,schema
+ACH/DIVIDEND/QUARTZFIELD INDUSTRIES LTD,credit,other_income,schema
+UPI/HOUSE RENT OCT/RAJESH K/XXXX4410,debit,rent,schema
+RENTORA PAY/FLAT 302 RENT/NOV26,debit,rent,schema
+ACH/EMI/HL0042871/CORALSTONE HOUSING FIN,debit,home_loan_payment,schema
+SI/HOME LOAN EMI/AC03312,debit,home_loan_payment,schema
+ACH/EMI/PL778102/QUILLON CREDIT,debit,loan_payment,schema
+NACH/AUTO LOAN EMI/AMBERLEAF AUTO FIN,debit,loan_payment,schema
+BIL/CREDIT CARD/XXXX XXXX XXXX 4417,debit,card_payment,schema
+NEFT/CC PAYMENT/FERNCASTLE CARD 0921,debit,card_payment,schema
+POS 4417/GROVIA MART/MUMBAI,debit,groceries,schema
+UPI/DAILYNEST GROCERY/ORDER 55120,debit,groceries,schema
+BIL/CITYLUME ELECTRICITY/CA 30019921,debit,utilities,schema
+UPI/WIREMOSS FIBRE/BROADBAND OCT,debit,utilities,schema
+POS 4417/PEPPERWICK CAFE,debit,dining_shopping,schema
+UPI/URBANTHREAD FASHIONS/ORD 9921,debit,dining_shopping,schema
+POS/JETSTRIDE AIR/PNR K7QX2M,debit,travel,schema
+UPI/ROADLY CABS/TRIP 88213,debit,travel,schema
+UPI/LUCKYPITCH BETS/WALLET TOPUP,debit,gambling,schema
+IMPS/REELQUAY GAMING/WITHDRAWAL CR,credit,gambling,schema
+RTGS/LUMENVALE HEIGHTS DEVELOPERS/BOOKING AMT TWR B,debit,property_related,schema
+BIL/STAMP DUTY/SUB REGISTRAR OFFICE 12,debit,property_related,schema
+ATM WDL/ATM ID S1C04512/BENGALURU,debit,cash,schema
+CASH DEP/BRANCH 0412/SELF,credit,cash,schema
+ACH/INS PREMIUM/SHIELDWELL LIFE INSURANCE,debit,other,schema
+UPI/P2P/ANIL M/XXXX7731,debit,other,schema
+UPI/SWIFTBASKET/ORDER 7781,debit,groceries,hand
+POS 2231/NATUREFRESH PROVISIONS/KOCHI,debit,groceries,hand
+UPI/KIRANA KING STORES/BILL 448,debit,groceries,hand
+BIL/METROGRID POWER/CA 77120,debit,utilities,hand
+UPI/AIRWAVE MOBILE/RECHARGE NOV,debit,utilities,hand
+BIL/GREENACRE SOCIETY/MAINTENANCE Q3,debit,utilities,hand
+UPI/BLUEFLAME PIPED GAS/BILL 2211,debit,utilities,hand
+POS 4417/TANDOOR TALES/BILL 22,debit,dining_shopping,hand
+UPI/ZESTY EATS DELIVERY/ORD 551,debit,dining_shopping,hand
+POS/GADGETORIA/INV 7712,debit,dining_shopping,hand
+UPI/SKYHOP AIRWAYS/PNR QX7,debit,travel,hand
+POS/FUELSTOP PUMP 12/PUNE,debit,travel,hand
+UPI/RAILYATRA IRCTC/TKT 8812,debit,travel,hand
+UPI/SEASHELL RESORT/BOOKING 22,debit,travel,hand
+NEFT/RENT DEC/LANDLORD SURESH P,debit,rent,hand
+UPI/MONTHLY RENT/PRIYA S/FLAT 4C,debit,rent,hand
+NACH/EMI/HOUSING FIN/HL998812,debit,home_loan_payment,hand
+NACH/EMI/CAR LOAN/AMBERLEAF,debit,loan_payment,hand
+BIL/CARD DUES/NORTHSTAR VISA 2211,debit,card_payment,hand
+UPI/FANTASY LEAGUE PRO/ENTRY 55,debit,gambling,hand
+UPI/BRIGHTPATH SCHOOL/TERM FEE,debit,other,hand
+UPI/HARBORVIEW CLINIC/CONSULT,debit,other,hand
+BIL/SERVICE CHARGE/SMS ALERTS Q2,debit,other,hand
+RTGS/SKYLINE ESTATES/TOKEN AMOUNT A-1204,debit,property_related,hand
+UPI/LEGALEASE ADVOCATES/PROPERTY SEARCH FEE,debit,property_related,hand
+NEFT/REFUND/ORDER 99812/SWIFTBASKET,credit,other_income,hand
+UPI/CASHBACK/REWARD 2211,credit,other_income,hand
+NEFT/PROFESSIONAL FEES/CLIENT ORBIS DESIGNS,credit,business_income,hand
+UPI COLLECTION/QR 9921/SHOP RECEIPTS,credit,business_income,hand
+ATM CASH WITHDRAWAL/HDF 0021/DELHI,debit,cash,hand

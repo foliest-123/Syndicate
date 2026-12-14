@@ -70,6 +70,7 @@ export function draftFromText(text: string): { kind: KindId; area: string | null
         ? "decision"
         : "analytics";
   const area =
+    (has(q, /\b(banking|bank|home[ -]?loan|mortgage|underwrit|bureau|syndicate)/) && "retail-banking") ||
     (has(q, /\b(campaign|roas|cac|ad spend|marketing|email|open rate|bounce|traffic|loyalty|social|promo)/) && "marketing") ||
     (has(q, /\b(stock|sell-?through|cover|transfer|markdown|merchandis|assortment)/) && "merchandising") ||
     (has(q, /\b(margin|p&l|finance|revenue|payment|budget variance)/) && "finance") ||
@@ -135,13 +136,41 @@ const node = (type: string, column: number, y: number, config: FlowNode["config"
 });
 const edge = (from: FlowNode, to: FlowNode, port: FlowEdge["port"] = "out"): FlowEdge => ({ id: newId("e"), from: from.id, to: to.id, port });
 
+const BANKING_DEFAULT = ["validate_data", "categorise_transactions", "compute_kpis", "detect_intent", "build_graph", "pre_underwrite", "policy_guard", "approval_gate", "banking_approval", "send_offer"];
+
 /** The flow a new use case opens with, from its spec: the trigger, and where its results go. A kind that changes
  *  a target system also gets its approval and its write step, since nothing is written without one */
-export function starterGraph(spec: Pick<Spec, "kind" | "values">): Graph {
+export function starterGraph(spec: Pick<Spec, "kind" | "values"> & Partial<Pick<Spec, "area">>): Graph {
   const v = spec.values;
   const str = (k: string) => (typeof v[k] === "string" ? (v[k] as string) : "");
   const list = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
   const trigger = node("trigger", 0, 40, { when: str("frequency") || str("cadence") || null });
+  if (spec.area === "retail-banking") {
+    // The default banking flow, ready to test run, which the user can then edit. Build customer graph reads only the
+    // validated raw data, so it runs alongside Categorise → KPIs → Intent; both branches join at Pre-underwrite
+    const [validate, categorise, kpis, intent, graph, underwrite, ...tail] = BANKING_DEFAULT;
+    const val = node(validate, 1, 40);
+    const c = node(categorise, 2, 40);
+    const k = node(kpis, 3, 40);
+    const i = node(intent, 4, 40);
+    const g = node(graph, 3, 280);
+    const u = node(underwrite, 5, 40);
+    const rest = tail.map((type, n) => node(type, 6 + n, 40));
+    const serial = [u, ...rest];
+    return {
+      nodes: [trigger, val, c, k, i, g, ...serial],
+      edges: [
+        edge(trigger, val),
+        edge(val, c),
+        edge(c, k),
+        edge(k, i),
+        edge(i, u),
+        edge(val, g),
+        edge(g, u),
+        ...serial.slice(1).map((n, j) => edge(serial[j], n)),
+      ],
+    };
+  }
   if (!kindOf(spec.kind).changesSystem) {
     const channel = str("channel");
     const out =

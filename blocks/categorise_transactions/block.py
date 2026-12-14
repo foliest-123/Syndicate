@@ -13,12 +13,28 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from contract.block import Block, BlockContext, BlockResult
-from contract.model import ModelError
+from contract.model import ModelError, ModelOutputError
 from contract.scoring import Evidence
 
 from .categories import DEFINITIONS, Category, allowed
-from .constants import *
-from .rules import RuleMatch, classify, normalise
+from .constants import (
+    ACCOUNT_REFERENCE_PATTERN,
+    BUILD_CLEAN_TRANSACTIONS,
+    COUNT_CLEAN_TRANSACTIONS,
+    DEFAULT_MODEL_MAX_OUTPUT_TOKENS,
+    EMPLOYER_SUFFIX_PATTERN,
+    EMPTY_PREDICTIONS,
+    EMPTY_TRANSFERS,
+    LITERAL_TOKEN_PATTERN,
+    SELECT_ACCOUNTS,
+    SELECT_CUSTOMERS,
+    SELECT_EMPLOYERS,
+    SELECT_LABEL_CATEGORIES,
+    SELECT_LABEL_QUEUE,
+    SELECT_TRANSACTIONS,
+    SYSTEM_PROMPT,
+)
+from .rules import RuleMatch, classify, normalise, trusted_description
 
 
 class LabelCategory(BaseModel):
@@ -42,6 +58,9 @@ class CategoriseTransactionsSettings(BaseModel):
     mode: Literal["rules_only", "model_only", "hybrid"] = "hybrid"
     confidence_threshold: float = Field(default=0.8, ge=0, le=1)
     batch_size: int = Field(default=50, ge=1, le=200)
+    max_output_tokens: int = Field(
+        default=DEFAULT_MODEL_MAX_OUTPUT_TOKENS, ge=1024, le=65536
+    )
 
 
 class Transaction(BaseModel):
@@ -163,6 +182,27 @@ def verified_transfers(
                 break
 
     return verified_transaction_ids
+
+
+def bulk_write(ctx: BlockContext, table: str, rows: list[dict[str, object]]) -> int:
+    """Write many rows in one store.write_query.
+
+    Text columns are hex-encoded, so the statement holds only [0-9a-f] inside
+    its literals whatever the descriptions contain (quotes, semicolons or
+    injected text); DuckDB decodes them. Booleans go in as a 0/1 string.
+    """
+    parts = []
+    for column in rows[0]:
+        values = [row[column] for row in rows]
+        if all(isinstance(value, bool) for value in values):
+            bits = "".join("1" if value else "0" for value in values)
+            parts.append(f"unnest(string_split_regex('{bits}', '')) = '1' AS {column}")
+        else:
+            packed = ",".join(str(value).encode("utf-8").hex() for value in values)
+            parts.append(
+                f"decode(unhex(unnest(string_split('{packed}', ',')))) AS {column}"
+            )
+    return ctx.store.write_query(table, "SELECT " + ", ".join(parts))
 
 
 class CategoriseTransactions(
@@ -293,6 +333,11 @@ class CategoriseTransactions(
     ]:
         """Identify transfers, group transactions and assign categories."""
 
+        if settings.mode == "hybrid" and ctx.model is None:
+            ctx.note(
+                "Hybrid mode has no configured model; uncertain contexts use "
+                "logged rule fallbacks. Accuracy is not verified."
+            )
         employer_patterns = []
 
         for employer_name in employer_names:
@@ -425,10 +470,9 @@ class CategoriseTransactions(
             )
 
         if predictions:
-            ctx.store.write(
-                "clean.categorisation_predictions",
-                predictions,
-            )
+            # One bulk statement instead of row-by-row inserts: the run trace
+            # showed store.write taking ~25 of ~33 seconds for ~240k rows.
+            bulk_write(ctx, "clean.categorisation_predictions", predictions)
         else:
             ctx.store.write_query(
                 "clean.categorisation_predictions",
@@ -560,7 +604,7 @@ class CategoriseTransactions(
         transaction_payload = [
             {
                 "item_id": item_id,
-                "description": signature[0],
+                "description": trusted_description(signature[0]),
                 "direction": signature[1],
                 "verified_shared_account_transfer": signature[2],
             }
@@ -572,6 +616,11 @@ class CategoriseTransactions(
             definitions=json.dumps(DEFINITIONS),
         )
 
+        model_call_start = len(model.calls)
+        ctx.note(
+            f"Categorisation model batch: {len(batch)} contexts; "
+            f"max_output_tokens={settings.max_output_tokens}"
+        )
         try:
             response = model.complete(
                 [
@@ -589,7 +638,7 @@ class CategoriseTransactions(
                     },
                 ],
                 schema=BatchLabels,
-                max_tokens=max(1000, len(batch) * 90),
+                max_tokens=settings.max_output_tokens,
                 purpose=f"categorise_transactions:{settings.mode}",
             )
 
@@ -625,6 +674,16 @@ class CategoriseTransactions(
                 f"Categorisation model failure "
                 f"({type(error).__name__}); batch uses fallback"
             )
-            print("error", error)
+            if isinstance(error, ModelOutputError):
+                output_counts = [
+                    call.output_tokens for call in model.calls[model_call_start:]
+                ]
+                ctx.note(
+                    "No valid JSON after the model adapter's repair. "
+                    f"Output token counts={output_counts}; "
+                    f"request limit={settings.max_output_tokens}. "
+                    "If the limit is reached, increase max_output_tokens or "
+                    "reduce batch_size. No raw model response is logged here."
+                )
 
         return category_assignments

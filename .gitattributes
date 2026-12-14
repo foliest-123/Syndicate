@@ -1,0 +1,3 @@
+# Keep every text file with LF line endings in the repo, whatever the OS.
+# Windows checkouts get LF too, so ruff format and git diffs stay clean.
+* text=auto eol=lf

@@ -2,7 +2,7 @@
 
 This folder is the ROIzor Studio front end. It's where use cases are set up and designed as a flow of blocks. Use it to see how your team's work will look inside ROIzor: the blocks you build for your statement are the kind of blocks that appear on this canvas, and the best ones go into ROIzor's block library.
 
-**What it is, and isn't:** a front-end prototype that runs in your browser. Everything you see is sample data. There's no backend, no AI model and no connection to your team's pipeline. Validate, Test run, the report and Go live all work on sample figures. Your work is saved only in your own browser.
+**Banking integration:** Retail Banking is an optional business area in the existing setup flow. Users select subject areas, add blocks and connect their own workflow on the normal Studio canvas. Follow [SYNDICATE.md](SYNDICATE.md) to start its local Python API and frontend. Banking Test run executes those connected blocks as an unattended dry run; it does not run a preset YAML flow. The prototype guide below describes non-banking sample drafts, whose runs remain simulated.
 
 ## 1. Run it
 

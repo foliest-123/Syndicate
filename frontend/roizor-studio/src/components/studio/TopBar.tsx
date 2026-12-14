@@ -181,9 +181,10 @@ export type TopBarProps = {
   /** The Assistant opens on the right, where the step properties are */
   assistantOpen: boolean;
   onAssistant: () => void;
+  banking?: boolean;
 };
 
-export function TopBar({ mode, onModeChange, title, onRename, owner, graph, spec, stage, onGoLive, onShowStep, assistantOpen, onAssistant }: TopBarProps) {
+export function TopBar({ mode, onModeChange, title, onRename, owner, graph, spec, stage, onGoLive, onShowStep, assistantOpen, onAssistant, banking }: TopBarProps) {
   const blockers = blockersOf(graph, owner, spec);
   const live = stage === "live";
   return (
@@ -213,6 +214,7 @@ export function TopBar({ mode, onModeChange, title, onRename, owner, graph, spec
       />
 
       <div className="app-header__end">
+        {banking && <Badge tone="info">Dry run</Badge>}
         <Tooltip content={assistantOpen ? "Close the assistant" : "Assistant"} side="bottom" delay={400}>
           <IconButton variant="ghost" icon={SparklesIcon} label="Assistant" aria-expanded={assistantOpen} pressed={assistantOpen} onClick={onAssistant} />
         </Tooltip>
@@ -228,7 +230,7 @@ export function TopBar({ mode, onModeChange, title, onRename, owner, graph, spec
         >
           {() => <SharePanel title={title} />}
         </PopoverButton>
-        <PopoverButton
+        {!banking && <PopoverButton
           label="Go live"
           width={320}
           trigger={(open, toggle) => (
@@ -238,7 +240,7 @@ export function TopBar({ mode, onModeChange, title, onRename, owner, graph, spec
           )}
         >
           {(close) => <GoLivePanel blockers={blockers} writes={kindOf(spec.kind).changesSystem} onGo={onGoLive} onShow={onShowStep} close={close} />}
-        </PopoverButton>
+        </PopoverButton>}
       </div>
     </header>
   );
