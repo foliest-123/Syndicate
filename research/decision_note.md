@@ -1,44 +1,69 @@
-# Decision note: <one line: what you decided>
+# Decision note: categorise with rules first and the model only for what rules can't place (hybrid)
 
-Team: <name>  |  Vertical: <vertical>  |  Date: <date>
+Team: Mortgage Mavericks | Statement 2, Retail Banking | Date: 15 Dec 2026
 
 ## Question
 
-What did you need to decide? One or two sentences, in the business's words.
-Example: "Can a model tag review themes well enough to replace keyword rules?"
+How should bank transactions be categorised into the 16 fixed categories: keyword rules, a
+model, or rules first with a model only for what the rules can't place? The categories feed
+every policy rule (income, rent, property payments, large credits, gifts), so we measured
+accuracy, cost and how many final loan decisions change.
 
 ## Methods compared
 
-| Method | How it works | Cost per run |
+| Method | How it works | Cost per 10k txns |
 |---|---|---|
-| A: <baseline> | <one line> | <$> |
-| B: <candidate> | <one line> | <$> |
+| rules_only | Ordered keyword rules on the description and direction, own-transfer check on both legs, employer names from `employers.csv`, injection text ignored | $0 |
+| model_only | Every distinct description goes to the model (GPT-6.2-Sol) in batches of 50, with the 16 definitions, direction limits and validated JSON output repaired once | $6.69 |
+| hybrid | Rules first; descriptions the rules place with confidence below 0.8 go to the model; if the model fails, the rule category stays | $0.85 |
 
 ## Data
 
-Seed(s), size, what is planted, what the decoys are. Link the answer key fields you
-score against. Say if you also ran on another team's data.
+- **Our data, seed 42:** 1,000 customers, 394,320 transactions, and 500 labelled transactions in the answer key (at least 20 per category, 3 with injected text). Checked on seeds 7 and 2026 too.
+- **Hard set**, 60 descriptions in `research/testset/hard_descriptions.csv`:
+  - the 30 SCHEMA §5 examples (both teams' agreed wording);
+  - 30 written by hand with merchant names and phrasing our generator never uses, such as "SWIFTBASKET" or "TANDOOR TALES".
+
+  It was written before measuring, and the rules were not tuned on it. It stands in for the other team's data, which we have not received yet.
+- **Decision impact:** the whole use case run on customer slices covering every decision group (planted offers, referrals, no-offers, both look-alike groups, ordinary customers).
 
 ## Results
 
-From `research/scorecard.md` (`make eval DATA_DIR=...`).
+`research/categorise_comparison.md` and `research/decision_impact.md`. Model runs were repeated 3 times; the spread was 0–0.2 points.
 
-| Measure | A | B |
-|---|---|---|
-| <main measure> | | |
-| <second measure> | | |
-| Cost (USD) | | |
+| Measure | rules_only | model_only | hybrid |
+|---|---|---|---|
+| Accuracy, 500 labelled (our wording) | 100% | 99.8% | 100% |
+| Accuracy, hard set | 76.7% | 98.3% | **100%** |
+| …SCHEMA wording (30) | 100% | 100% | 100% |
+| …new merchants and phrasing (30) | **53.3%** | 96.7% | **100%** |
+| Cost per 10k transactions | $0 | $6.69 | $0.85 |
+| Final decisions changed vs rules (slice) | – | 0 of 10 | 0 of 50 |
+| If the model is unavailable | – | 6 of 10 decisions change | no change |
+
+All costs are at the repo's placeholder price ($5 / $25 per million tokens) until cloud ops gives the real one.
 
 ## Decision
 
-What you chose and why, in two or three sentences. Include the condition under
-which you would choose differently (cost, data size, accuracy needed).
+Use **hybrid**, the default in `usecase/usecase.yaml`:
+- On wording the rules know, they already give 100%, and the model changes nothing.
+- On unfamiliar wording, the case for the judges' data from the other team's generator, rules fall to 53%, and hybrid reaches 100% for about an eighth of model_only's cost.
+- Hybrid also degrades safely: if the model fails, it keeps the rule answer, while model_only collapsed to "other" and changed 6 of 10 decisions.
 
-## What failed
+**When we would choose differently:**
+- **rules_only:** if every data source used wording we have rules for, or if no model budget were available.
+- **model_only:** never, on this evidence. It costs more, is no more accurate, and fails unsafely.
 
-What you tried that did not work, and what you learned from it. Failures are
-useful to the next team; keep them.
+## What failed (and what we did)
+
+1. **The generator mixed merchants across categories,** for example "CITYLUME ELECTRICITY/TRIP" as travel. That capped any categoriser at about 80% (rules: 81.8%). We gave each category its own merchant pool, so the description now matches its category, as SCHEMA §5 requires.
+2. **Our first model test was unfair.** The labelled-only slice dropped the second leg of own transfers, so 19 "model errors" were own transfers nobody could detect (hybrid 96.2%, model_only 95.9%). We found it from the error list, kept each partner leg, and rules then went 481 → 500/500 on the slice and model_only to 99.8%.
+3. **The run budget ran out before the agent.** In a full `make eval` with the model, categorisation used the whole $2 run cap after about 2,900 of 36,500 low-confidence contexts, so the underwriting agent got no budget (15 cases stopped at step 0; the rules' decisions stood, 130/130). Next step: give categorisation its own spend cap so the agent always has a share.
+4. **The model endpoint was intermittently unreachable** (connection refused). Our blocks fell back to rules as designed. The research scripts now mark any run with 0 model calls as INVALID instead of reporting fallback numbers as results.
+5. **Hand-labelled set: pending.** The 100-row blind sheet is `research/hand_label_sheet.csv`; disagreement rate: TO FILL (run `python -m research.hand_labels score`).
 
 ## Open questions
 
-What you would test next with another week.
+- Accuracy on the other team's real data (the mentor's mid-point folder), not our proxy hard set.
+- Whether the 0.8 confidence threshold is right: a lower threshold saves cost, and the hard set says we can't go much lower without losing new-wording accuracy.
+- The real model price, which may change the cost columns but not the ranking.
