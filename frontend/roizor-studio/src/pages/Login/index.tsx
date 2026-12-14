@@ -12,7 +12,7 @@ import { ThemeToggle } from "@/components/studio/IconRail";
 import { Icon } from "@/components/studio/Icon";
 import { MailIcon } from "@/lib/icons";
 import { navigate } from "@/lib/router";
-import { isEmail, signIn } from "@/lib/session";
+import { isEmail, signIn, signInWithMicrosoft, usesMicrosoftSignIn } from "@/lib/session";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -26,6 +26,10 @@ export default function LoginPage() {
     if (!isEmail(email)) return setError("That doesn't look like an email address – check for typos.");
     setError(null);
     setBusy(true);
+    if (usesMicrosoftSignIn()) {
+      signInWithMicrosoft(email);
+      return;
+    }
     // A short beat, as a real sign-in would take
     window.setTimeout(() => {
       signIn(email);
