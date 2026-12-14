@@ -81,7 +81,7 @@ def sheet(data_dir: Path) -> None:
     )
 
 
-def score(data_dir: Path) -> None:
+def score(data_dir: Path, labeller: str) -> None:
     rows = _rows(SHEET)
     blank = [r["txn_id"] for r in rows if not r["human_category"].strip()]
     bad = [
@@ -110,6 +110,7 @@ def score(data_dir: Path) -> None:
     disagree = [o for o in out if o["agree"] == "false"]
     pairs = Counter((o["generator_category"], o["human_category"]) for o in disagree)
     lines = ["# Hand-labelled set", "",
+             f"- Labelled by: {labeller}",
              f"- {len(out)} transactions labelled blind; disagreement "
              f"{len(disagree)}/{len(out)} = {len(disagree) / len(out):.1%}", "",
              "| Generator | Human | Count |", "|---|---|---|",
@@ -125,8 +126,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("step", choices=["sheet", "score"])
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data" / "out")
+    parser.add_argument("--labeller", default="(name who labelled and who reviewed)")
     args = parser.parse_args()
-    (sheet if args.step == "sheet" else score)(args.data_dir.resolve())
+    if args.step == "sheet":
+        sheet(args.data_dir.resolve())
+    else:
+        score(args.data_dir.resolve(), args.labeller)
 
 
 if __name__ == "__main__":
