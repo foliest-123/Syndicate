@@ -398,3 +398,37 @@ def test_configured_output_allowance_is_forwarded_to_the_model() -> None:
     result = CategoriseTransactions().run(CategoriseTransactionsInput(), ctx)
     assert model.requested_tokens == [16000]
     assert result.output.label_categories[0].category == "dining_shopping"
+
+
+def test_max_cost_caps_own_spend_and_restores_run_budget() -> None:
+    # Two unknown merchants in separate batches; the first call costs more than the
+    # block's own cap, so the second falls back to rules while the run budget remains.
+    budget = Budget(cap_usd=100.0)
+    model = FakeModel(
+        [response("dining_shopping"), response("dining_shopping")],
+        budget=budget,
+        price_in_per_mtok=1_000_000.0,
+    )
+    ctx = sample_context(model=model)
+    ctx.settings.update({"max_cost_usd": 0.01, "batch_size": 1})
+    first = ctx.store.query("SELECT * FROM raw.transactions")[0]
+    ctx.store.load_rows(
+        "raw.transactions",
+        [
+            first,
+            {
+                "txn_id": "TX00000002",
+                "account_id": "AC00001",
+                "date": dt.date(2026, 11, 11),
+                "amount": 200,
+                "direction": "debit",
+                "balance_after": 800,
+                "description": "UPI/OTHER UNKNOWN SHOP/REF 456",
+            },
+        ],
+    )
+    CategoriseTransactions().run(CategoriseTransactionsInput(), ctx)
+    assert len(model.calls) == 1
+    assert budget.cap_usd == 100.0
+    methods = {r["method"] for r in ctx.store.query("SELECT * FROM clean.transactions")}
+    assert methods == {"model", "fallback"}

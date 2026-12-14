@@ -230,7 +230,9 @@ function BankingOfferApproval({ run, onChange }: { run: BankingRun; onChange?: (
   const [selected, setSelected] = useState<Record<string, ReviewOffer>>({});
   const [detail, setDetail] = useState<ReviewOffer | null>(null);
   const [summarising, setSummarising] = useState(false);
-  const [reviewer, setReviewer] = useState(session?.email ?? "");
+  const [typedReviewer, setReviewer] = useState(session?.email ?? "");
+  // Signed in through Entra ID: the reviewer is that account (the server enforces it too).
+  const reviewer = session?.managed ? session.email : typedReviewer;
   const [reviewing, setReviewing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -321,7 +323,7 @@ function BankingOfferApproval({ run, onChange }: { run: BankingRun; onChange?: (
       {receipt && <div role="status"><p>{receipt.written_customer_ids.length} written · {receipt.already_written_customer_ids.length} already written · {receipt.failed.length} failed.</p>{receipt.receipt_path && <p>Approval receipt: <code>{receipt.receipt_path}</code></p>}{receipt.failed.map((failure) => <p key={failure.customer_id}>{failure.customer_id}: {failure.error}</p>)}</div>}
       {batch && <>
         <p>Lender: {batch.lender ?? "—"} · Tenor: {batch.tenor_years ?? "—"} years · Decision date: {batch.as_of_date ?? "—"}</p>
-        <TextField label="Reviewer name or email" value={reviewer} maxLength={254} disabled={writing || !!revoking} onChange={(e) => setReviewer(e.target.value)} hint="Recorded with every approval and every removed approval." />
+        <TextField label="Reviewer name or email" value={reviewer} maxLength={254} disabled={writing || !!revoking || !!session?.managed} onChange={(e) => setReviewer(e.target.value)} hint={session?.managed ? "Your signed-in account. Recorded with every approval and every removed approval." : "Recorded with every approval and every removed approval."} />
         <div className="syndicate__actions">
           <Button variant="secondary" size="sm" disabled={!batch.can_approve || loading || writing || !batch.rows.length} onClick={() => { setReviewing(false); setSelected((items) => ({ ...items, ...Object.fromEntries(batch.rows.filter((row) => row.status !== "written").map((row) => [row.customer_id, row])) })); }}>Select this page</Button>
           <Button variant="ghost" size="sm" disabled={writing || !selectedOffers.length} onClick={() => { setSelected({}); setReviewing(false); }}>Clear selection</Button>
