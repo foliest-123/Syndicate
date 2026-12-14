@@ -1,0 +1,101 @@
+txn_id,account_id,account_type,employment_type,employer_name,direction,amount,description,hand_category,generator_category
+TX00000094,AC00001,current,salaried,Quartzfield Technologies Pvt Ltd,debit,33600.00,UPI/HOUSE RENT DEC25/MEENA R/XXXX0001,rent,rent
+TX00003204,AC00012,current,salaried,Orbitlane Networks Pvt Ltd,debit,9000.00,ACH/EMI/HL1215/NORTHMERE BANK,home_loan_payment,home_loan_payment
+TX00003264,AC00013,current,salaried,Northwind Services Ltd,debit,9000.00,ACH/EMI/HL1301/PALMGROVE BANK,home_loan_payment,home_loan_payment
+TX00004223,AC00016,current,salaried,Velmora Services Ltd,debit,35200.00,UPI/HOUSE RENT MAY26/ARUN V/XXXX0016,rent,rent
+TX00004493,AC00017,current,salaried,Orbitlane Manufacturing Ltd,debit,36800.00,UPI/HOUSE RENT MAY26/NEHA T/XXXX0017,rent,rent
+TX00005948,AC00023,current,salaried,Lumenvale Networks Pvt Ltd,debit,9000.00,ACH/EMI/HL2300/CORALSTONE HOUSING FINANCE,home_loan_payment,home_loan_payment
+TX00006894,AC00026,current,salaried,Northwind Solutions Ltd,debit,40000.00,UPI/HOUSE RENT MAR26/ARUN V/XXXX0026,rent,rent
+TX00010120,AC00038,current,salaried,Velmora Logistics Ltd,debit,9000.00,ACH/EMI/HL3808/HOLLOWCREST HOME FINANCE,home_loan_payment,home_loan_payment
+TX00010253,AC00038,current,salaried,Velmora Logistics Ltd,credit,115000.00,ACH/SALARY NOV26/VELMORA LOGISTICS,salary,salary
+TX00011620,AC00044,current,salaried,Quartzfield Logistics Ltd,debit,9000.00,SI/HOME LOAN EMI/ACCOUNT 4400,home_loan_payment,home_loan_payment
+TX00012958,AC00048,current,salaried,Quartzfield Technologies Pvt Ltd,debit,18000.00,RTGS/LUMENVALE DEVELOPERS/BOOKING AMT 0048,property_related,property_related
+TX00013286,AC00050,current,salaried,Bluefinch Manufacturing Ltd,debit,9000.00,ACH/EMI/HL5003/HOLLOWCREST HOME FINANCE,home_loan_payment,home_loan_payment
+TX00014999,AC00056,current,salaried,Lumenvale Services Ltd,debit,9000.00,SI/HOME LOAN EMI/ACCOUNT 5609,home_loan_payment,home_loan_payment
+TX00016137,AC00060,current,salaried,Northwind Trading Pvt Ltd,debit,38400.00,UPI/HOUSE RENT JUL26/RAJESH K/XXXX0060,rent,rent
+TX00016872,AC00063,current,self_employed,,debit,48800.00,UPI/HOUSE RENT FEB26/PRIYA S/XXXX0063,rent,rent
+TX00017111,AC00064,current,self_employed,,debit,9000.00,SI/HOME LOAN EMI/ACCOUNT 6406,home_loan_payment,home_loan_payment
+TX00017221,AC00064,current,self_employed,,debit,18000.00,RTGS/LUMENVALE DEVELOPERS/BOOKING AMT 0064,property_related,property_related
+TX00019209,AC00072,current,self_employed,,credit,118000.00,NEFT/INV-7202/VELMORA TRADERS,business_income,business_income
+TX00022847,AC00085,current,salaried,Northwind Trading Pvt Ltd,debit,9000.00,SI/HOME LOAN EMI/ACCOUNT 8510,home_loan_payment,home_loan_payment
+TX00024274,AC00090,current,salaried,Northwind Packaging Pvt Ltd,debit,18000.00,RTGS/LUMENVALE DEVELOPERS/BOOKING AMT 0090,property_related,property_related
+TX00024359,AC00091,current,salaried,Bluefinch Technologies Pvt Ltd,credit,90000.00,ACH/SALARY SEP25/BLUEFINCH TECHNOLOGIES,salary,salary
+TX00025627,AC00095,current,salaried,Orbitlane Logistics Ltd,debit,18000.00,RTGS/LUMENVALE DEVELOPERS/BOOKING AMT 0095,property_related,property_related
+TX00026581,AC00099,current,salaried,Velmora Solutions Ltd,credit,90000.00,ACH/SALARY JAN26/VELMORA SOLUTIONS,salary,salary
+TX00027248,AC00101,current,salaried,Lumenvale Trading Pvt Ltd,debit,18000.00,RTGS/LUMENVALE DEVELOPERS/BOOKING AMT 0101,property_related,property_related
+TX00029551,AC00110,current,salaried,Kestrelworks Systems Pvt Ltd,debit,4592.00,ATM WDL/ATM ID 11006/HYDERABAD,cash,cash
+TX00030418,AC00113,current,salaried,Lumenvale Packaging Pvt Ltd,debit,5551.00,UPI/ROADLY CABS/TRIP 11310,travel,travel
+TX00033354,AC00124,current,salaried,Tealbrook Industries Ltd,debit,32000.00,UPI/HOUSE RENT FEB26/KIRAN P/XXXX0124,rent,rent
+TX00033744,AC00125,current,salaried,Velmora Logistics Ltd,debit,32000.00,UPI/HOUSE RENT OCT26/DIVYA N/XXXX0125,rent,rent
+TX00038580,AC00143,current,salaried,Quartzfield Systems Pvt Ltd,debit,6500.00,ACH/EMI/PL14314/VELLORA BANK,loan_payment,loan_payment
+TX00039132,AC00145,current,salaried,Orbitlane Systems Pvt Ltd,debit,6500.00,NACH/AUTO LOAN EMI/VELLORA BANK,loan_payment,loan_payment
+TX00047548,AC00177,current,salaried,Tealbrook Systems Pvt Ltd,debit,7973.00,ACH/EMI/PL17700/PALMGROVE BANK,loan_payment,loan_payment
+TX00047961,AC00178,current,salaried,Velmora Logistics Ltd,debit,3798.00,UPI/GROVIA MART/BILL 17809,groceries,groceries
+TX00058500,AC00217,current,self_employed,,debit,5650.00,POS/STAYNEST HOTEL/PNR 21710,travel,travel
+TX00062959,AC00234,current,salaried,Velmora Industries Ltd,debit,3497.00,UPI/BLUEFLAME GAS/BROADBAND JUL25,utilities,utilities
+TX00064497,AC00239,current,salaried,Tealbrook Technologies Pvt Ltd,debit,5254.00,NACH/AUTO LOAN EMI/ASHVALE BANK,loan_payment,loan_payment
+TX00067097,AC00249,current,salaried,Northwind Solutions Ltd,debit,5682.00,NEFT/CC PAYMENT/NORTHSTAR CARD,card_payment,card_payment
+TX00068794,AC00255,current,salaried,Bluefinch Trading Pvt Ltd,credit,3831.00,IMPS/REELQUAY GAMING/WITHDRAWAL CR 25512,gambling,gambling
+TX00078172,AC00290,current,salaried,Lumenvale Manufacturing Ltd,debit,2159.00,UPI/P2P/NEHA T/XXXX29007,other,other
+TX00078499,AC00291,current,salaried,Northwind Trading Pvt Ltd,debit,5927.00,NEFT/CC PAYMENT/FERNCASTLE CARD,card_payment,card_payment
+TX00080608,AC00299,current,salaried,Lumenvale Packaging Pvt Ltd,debit,4529.00,POS 4417/GROVIA MART/ORDER 29908,groceries,groceries
+TX00083347,AC00309,current,salaried,Kestrelworks Networks Pvt Ltd,debit,1809.00,IMPS/SELF/TO AC01185,own_transfer,own_transfer
+TX00094896,AC00352,current,salaried,Northwind Packaging Pvt Ltd,debit,1694.00,POS 4417/URBANTHREAD FASHIONS/BILL 35206,dining_shopping,dining_shopping
+TX00097618,AC00362,current,salaried,Kestrelworks Solutions Ltd,credit,55000.00,ACH/SALARY FEB26/KESTRELWORKS SOLUTIONS,salary,salary
+TX00098563,AC00365,current,salaried,Northwind Trading Pvt Ltd,debit,376.00,POS 4417/FRESHCOVE MARKET/ORDER 36517,groceries,groceries
+TX00105634,AC00392,current,self_employed,,debit,2106.00,POS 4417/VOLTKART ELECTRONICS/BILL 39202,dining_shopping,dining_shopping
+TX00115778,AC00429,current,salaried,Bluefinch Industries Ltd,debit,1089.00,POS/STAYNEST HOTEL/PNR 42912,travel,travel
+TX00119800,AC00444,current,salaried,Northwind Manufacturing Ltd,debit,5581.00,POS/HIGHWAY FUELS/PNR 44410,travel,travel
+TX00119916,AC00445,current,salaried,Northwind Solutions Ltd,debit,6345.00,UPI/OAKBERRY GROCERS/BILL 44500,groceries,groceries
+TX00127287,AC00472,current,salaried,Orbitlane Logistics Ltd,credit,1043.00,CASH DEP/BRANCH 47205/SELF,cash,cash
+TX00128546,AC00476,current,self_employed,,debit,2930.00,UPI/VOLTKART ELECTRONICS/ORDER 47617,dining_shopping,dining_shopping
+TX00137652,AC00510,current,salaried,Northwind Solutions Ltd,credit,5380.00,IMPS/REELQUAY GAMING/WITHDRAWAL CR 51012,gambling,gambling
+TX00158686,AC00588,current,self_employed,,debit,715.00,UPI/P2P/NEHA T/XXXX58810,other,other
+TX00160655,AC00595,current,self_employed,,debit,4594.00,BIL/SERVICE CHARGE/REF 59515,other,other
+TX00162001,AC00600,current,salaried,Tealbrook Networks Pvt Ltd,debit,5046.00,POS/ROADLY CABS/PNR 60015,travel,travel
+TX00162450,AC00602,current,self_employed,,credit,85000.00,NEFT/INV-60209/VELMORA TRADERS,business_income,business_income
+TX00165182,AC00612,current,salaried,Bluefinch Manufacturing Ltd,debit,6060.00,POS 4417/OAKBERRY GROCERS/ORDER 61211,groceries,groceries
+TX00173011,AC00641,current,salaried,Orbitlane Networks Pvt Ltd,debit,5743.00,BIL/CREDIT CARD/XXXX XXXX XXXX 64111,card_payment,card_payment
+TX00175472,AC00650,current,salaried,Quartzfield Networks Pvt Ltd,debit,4541.00,UPI/P2P/DIVYA N/XXXX65013,other,other
+TX00179579,AC00665,current,self_employed,,debit,414.00,BIL/CREDIT CARD/XXXX XXXX XXXX 66516,card_payment,card_payment
+TX00181032,AC00671,current,salaried,Kestrelworks Networks Pvt Ltd,credit,809.00,CASH DEP/BRANCH 67105/SELF,cash,cash
+TX00181999,AC00674,current,salaried,Orbitlane Solutions Ltd,debit,536.00,BIL/BLUEFLAME GAS/CA 67416,utilities,utilities
+TX00182923,AC00678,current,salaried,Lumenvale Solutions Ltd,debit,3828.00,NEFT/CC PAYMENT/COBALTLINE CARD,card_payment,card_payment
+TX00187051,AC00693,current,self_employed,,debit,2193.00,IMPS/SELF/TO AC01333,own_transfer,own_transfer
+TX00188975,AC00700,current,self_employed,,credit,80000.00,NEFT/INV-70013/VELMORA TRADERS,business_income,business_income
+TX00193834,AC00718,current,salaried,Bluefinch Packaging Pvt Ltd,credit,5355.00,IMPS/REELQUAY GAMING/WITHDRAWAL CR 71812,gambling,gambling
+TX00194686,AC00721,current,self_employed,,debit,2576.00,BIL/SKYLINK TELECOM/CA 72115,utilities,utilities
+TX00196839,AC00729,current,salaried,Northwind Logistics Ltd,credit,45000.00,ACH/SALARY SEP26/NORTHWIND LOGISTICS,salary,salary
+TX00199160,AC00738,current,salaried,Orbitlane Networks Pvt Ltd,debit,701.00,POS 4417/VOLTKART ELECTRONICS/BILL 73807,dining_shopping,dining_shopping
+TX00201543,AC00747,current,salaried,Kestrelworks Industries Ltd,debit,6303.00,UPI/BLUEFLAME GAS/BROADBAND OCT25,utilities,utilities
+TX00210849,AC00781,current,salaried,Velmora Packaging Pvt Ltd,debit,5301.00,POS 4417/VOLTKART ELECTRONICS/BILL 78113,dining_shopping,dining_shopping
+TX00211313,AC00783,current,salaried,Kestrelworks Technologies Pvt Ltd,debit,4551.00,BIL/SERVICE CHARGE/REF 78307,other,other
+TX00215737,AC00799,current,salaried,Orbitlane Logistics Ltd,credit,4908.00,NEFT/CR/UTR 79914,other_income,other_income
+TX00240214,AC00890,current,salaried,Velmora Technologies Pvt Ltd,credit,2590.00,IMPS/REELQUAY GAMING/WITHDRAWAL CR 89008,gambling,gambling
+TX00248183,AC00919,current,salaried,Orbitlane Networks Pvt Ltd,debit,4261.00,NEFT/CC PAYMENT/FERNCASTLE CARD,card_payment,card_payment
+TX00261279,AC00968,current,salaried,Orbitlane Services Ltd,debit,6096.00,POS 4417/GROVIA MART/ORDER 96808,groceries,groceries
+TX00268267,AC00994,current,self_employed,,debit,4508.00,POS 4417/SPICEROUTE RESTAURANT/BILL 99406,dining_shopping,dining_shopping
+TX00269548,AC00999,current,salaried,Kestrelworks Solutions Ltd,debit,4587.00,POS/STAYNEST HOTEL/PNR 99901,travel,travel
+TX00269652,AC00999,current,salaried,Kestrelworks Solutions Ltd,credit,2674.00,ACH/DIVIDEND/SHIELDCREST HOLDINGS LTD,other_income,other_income
+TX00274334,AC01016,savings,salaried,Velmora Services Ltd,credit,598.00,ACH/DIVIDEND/SHIELDCREST HOLDINGS LTD,other_income,other_income
+TX00275031,AC01019,savings,salaried,Tealbrook Networks Pvt Ltd,credit,225000.00,NEFT/SELF SAVINGS DEPOSIT/REF 001907,own_transfer,other_income
+TX00276082,AC01023,savings,salaried,Lumenvale Networks Pvt Ltd,credit,756.00,CASH DEP/BRANCH 2305/SELF,cash,cash
+TX00285478,AC01058,savings,salaried,Bluefinch Systems Pvt Ltd,debit,339.00,BIL/SERVICE CHARGE/REF 5801,other,other
+TX00287014,AC01063,savings,self_employed,,debit,823.00,ATM WDL/ATM ID 6313/PUNE,cash,cash
+TX00288149,AC01067,savings,self_employed,,debit,602.00,POS 4417/PAPERTRAIL BOOKS/BILL 6717,dining_shopping,dining_shopping
+TX00289376,AC01072,savings,self_employed,,debit,967.00,ATM WDL/ATM ID 7209/DELHI,cash,cash
+TX00295787,AC01096,savings,salaried,Lumenvale Manufacturing Ltd,debit,512.00,POS 4417/MINTLEAF SUPERMART/ORDER 9604,groceries,groceries
+TX00296698,AC01099,savings,salaried,Velmora Solutions Ltd,credit,1599.00,TRF/SELF/FROM AC00099,own_transfer,own_transfer
+TX00301833,AC01118,savings,salaried,Orbitlane Systems Pvt Ltd,debit,810.00,NEFT/CC PAYMENT/FERNCASTLE CARD,card_payment,card_payment
+TX00308873,AC01144,savings,salaried,Bluefinch Manufacturing Ltd,debit,727.00,UPI/URBANTHREAD FASHIONS/ORDER 18512,dining_shopping,dining_shopping
+TX00324145,AC01201,savings,self_employed,,debit,768.00,UPI/P2P/PRIYA S/XXXX35003,other,other
+TX00331557,AC01228,savings,salaried,Northwind Industries Ltd,credit,873.00,ACH/DIVIDEND/ORCHARDGATE CAPITAL LTD,other_income,other_income
+TX00350183,AC01297,savings,salaried,Northwind Services Ltd,credit,2094.00,TRF/SELF/FROM AC00594,own_transfer,own_transfer
+TX00353769,AC01310,savings,salaried,Velmora Industries Ltd,debit,328.00,POS/STAYNEST HOTEL/PNR 63215,travel,travel
+TX00356439,AC01320,savings,salaried,Bluefinch Solutions Ltd,debit,857.00,NEFT/CC PAYMENT/FERNCASTLE CARD,card_payment,card_payment
+TX00365547,AC01354,savings,salaried,Tealbrook Systems Pvt Ltd,credit,787.00,IMPS/REELQUAY GAMING/WITHDRAWAL CR 73908,gambling,gambling
+TX00367243,AC01360,savings,self_employed,,debit,916.00,BIL/SKYLINK TELECOM/CA 75613,utilities,utilities
+TX00376683,AC01395,savings,salaried,Bluefinch Logistics Ltd,debit,678.00,ATM WDL/ATM ID 83512/CHENNAI,cash,cash
+TX00377660,AC01399,savings,salaried,Northwind Manufacturing Ltd,debit,969.00,POS 4417/FRESHCOVE MARKET/ORDER 84205,groceries,groceries
+TX00386097,AC01430,savings,salaried,Lumenvale Manufacturing Ltd,debit,776.00,BIL/AQUAVALE WATER/CA 94809,utilities,utilities
+TX00390150,AC01445,savings,salaried,Tealbrook Industries Ltd,credit,707.00,CASH DEP/BRANCH 98110/SELF,cash,cash

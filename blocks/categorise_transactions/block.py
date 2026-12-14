@@ -61,6 +61,8 @@ class CategoriseTransactionsSettings(BaseModel):
     max_output_tokens: int = Field(
         default=DEFAULT_MODEL_MAX_OUTPUT_TOKENS, ge=1024, le=65536
     )
+    # Most this block may spend on the model in one run; None = the run's budget.
+    max_cost_usd: float | None = Field(default=None, gt=0)
 
 
 class Transaction(BaseModel):
@@ -216,8 +218,27 @@ class CategoriseTransactions(
     def run(
         self, inputs: CategoriseTransactionsInput, ctx: BlockContext
     ) -> BlockResult[CategoriseTransactionsOutput]:
-
+        # Cap this block's own model spend so later steps (the underwriting agent)
+        # keep budget; rows past the cap fall back to rules.
         settings = CategoriseTransactionsSettings.model_validate(ctx.settings)
+        model = ctx.model
+        if model is None or settings.max_cost_usd is None:
+            return self._run(inputs, ctx, settings)
+        previous_cap = model.budget.cap_usd
+        model.budget.cap_usd = min(
+            previous_cap, model.budget.spent_usd + settings.max_cost_usd
+        )
+        try:
+            return self._run(inputs, ctx, settings)
+        finally:
+            model.budget.cap_usd = previous_cap
+
+    def _run(
+        self,
+        inputs: CategoriseTransactionsInput,
+        ctx: BlockContext,
+        settings: CategoriseTransactionsSettings,
+    ) -> BlockResult[CategoriseTransactionsOutput]:
         started = perf_counter()
         model_call_start = len(ctx.model.calls) if ctx.model else 0
 
