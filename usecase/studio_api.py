@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import contextlib
 import copy
 import json
 import re
@@ -35,7 +34,7 @@ from usecase.studio_approval import (
     list_offers,
     revoke_approval,
 )
-from usecase.studio_explain import stream_explanation
+from usecase.studio_explain import fallback_explanation, stream_explanation
 from usecase.studio_model import (
     load_local_environment,
     model_configuration,
@@ -703,24 +702,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             model = make_model()
-        except Exception as error:
-            self.send_json(
-                409,
-                {
-                    "error": redact_secrets(
-                        f"The configured model could not start: {error}"
-                    )
-                },
-            )
-            return
-        if model is None:
-            self.send_json(
-                409,
-                {
-                    "error": "Configure a model (in the Categorise or Pre-underwrite card) to get a plain-language summary"
-                },
-            )
-            return
+        except Exception:
+            model = None  # Fall back to the rule-based summary below.
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
@@ -728,19 +711,30 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         self.close_connection = True
+        sent = False
         try:
-            for piece in stream_explanation(model, record):
-                self.wfile.write(redact_secrets(piece).encode("utf-8"))
+            if model is not None:
+                for piece in stream_explanation(model, record):
+                    self.wfile.write(redact_secrets(piece).encode("utf-8"))
+                    self.wfile.flush()
+                    sent = sent or bool(piece)
+            if not sent:
+                # No model, or it produced nothing: use the rule-based summary.
+                self.wfile.write(fallback_explanation(record).encode("utf-8"))
                 self.wfile.flush()
         except ConnectionError:
             return  # The approver closed the summary (aborted, reset or broken pipe); nothing left to send to.
         except Exception as error:
             with contextlib.suppress(ConnectionError):
-                self.wfile.write(
-                    redact_secrets(
-                        f"\n\n[The summary stopped: {type(error).__name__}: {error}]"
-                    ).encode("utf-8")
-                )
+                if sent:
+                    self.wfile.write(
+                        redact_secrets(
+                            f"\n\n[The summary stopped: {type(error).__name__}: {error}]"
+                        ).encode("utf-8")
+                    )
+                else:
+                    # The model failed before writing anything (e.g. unreachable): fall back.
+                    self.wfile.write(fallback_explanation(record).encode("utf-8"))
 
     def do_POST(self) -> None:
         if not self.allowed_request():

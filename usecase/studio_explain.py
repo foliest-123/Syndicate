@@ -22,6 +22,78 @@ Rate band 1 is Prime (best credit), 2 is Standard and 3 is Elevated risk; say th
 Amounts are in INR; format them with Indian digit grouping. No headings, no JSON, under 120 words."""
 
 
+RATE_TIERS = {1: "Prime", 2: "Standard", 3: "Elevated risk"}
+
+
+def decision_reason(record: dict[str, Any]) -> str:
+    """The rule-based reason the results table shows (mirrors decisionReason in the frontend)."""
+    clauses = set(record.get("deciding_clauses") or [])
+    decision = record.get("decision")
+    if decision == "offer":
+        return "Passes salary history, affordability and credit score checks"
+    if decision == "refer":
+        reasons = [
+            text
+            for clause, text in (
+                ("§3.3", "Self-employed income swings more than 30% month to month"),
+                ("§3.4", "Large credit with no stated source"),
+                ("§3.5", "Credit described as a gift"),
+            )
+            if clause in clauses
+        ]
+        return "; ".join(reasons) if reasons else "Needs an officer's review"
+    if "§4.1" in clauses:
+        return "Recent default, or credit score band D or E"
+    if clauses & {"§3.2", "§4.2"}:
+        return "Salary not received in each of the last 12 months"
+    if clauses & {"§3.1", "§4.3"}:
+        return "Existing loan payments leave no room for a new EMI"
+    if not record.get("has_intent"):
+        return "No home-loan intent signals"
+    if "§1.2" in clauses:
+        return "Already holds a mortgage with the bank"
+    return "Not eligible under the credit policy"
+
+
+def _inr(amount: float) -> str:
+    """Indian digit grouping: 12,34,56,789."""
+    whole = str(int(round(amount)))
+    if len(whole) <= 3:
+        return whole
+    head, tail = whole[:-3], whole[-3:]
+    groups = []
+    while len(head) > 2:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    if head:
+        groups.insert(0, head)
+    return ",".join([*groups, tail])
+
+
+def fallback_explanation(record: dict[str, Any]) -> str:
+    """Summary built from the stored decision alone, used when no model is available."""
+    decision = record.get("decision")
+    amount = record.get("max_amount")
+    if decision == "offer":
+        first = "Offer" + (
+            f" up to INR {_inr(amount)}" if isinstance(amount, int | float) else ""
+        )
+    elif decision == "refer":
+        first = "Referred to a credit officer"
+    else:
+        first = "No offer"
+    lines = [f"{first}.", f"- {decision_reason(record)}"]
+    tier = RATE_TIERS.get(record.get("rate_band"))  # type: ignore[arg-type]
+    if tier:
+        lines.append(f"- Pricing tier: {tier}")
+    clauses = record.get("deciding_clauses") or []
+    if clauses:
+        lines.append(f"- Policy clauses: {', '.join(map(str, clauses))}")
+    if decision == "refer":
+        lines.append("Check: review the referral evidence before deciding.")
+    return "\n".join(lines)
+
+
 def explanation_prompt(record: dict[str, Any]) -> list[Message]:
     return [
         Message(
