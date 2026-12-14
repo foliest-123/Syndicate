@@ -109,15 +109,31 @@ def score(data_dir: Path, labeller: str) -> None:
         writer.writerows(out)
     disagree = [o for o in out if o["agree"] == "false"]
     pairs = Counter((o["generator_category"], o["human_category"]) for o in disagree)
+    by_category: dict[str, list[int]] = {}
+    for o in out:
+        tally = by_category.setdefault(o["generator_category"], [0, 0])
+        tally[0] += o["agree"] == "true"
+        tally[1] += 1
+    unsure = [(o, r) for o, r in zip(out, rows, strict=True) if r["note"].strip()]
     lines = ["# Hand-labelled set", "",
              f"- Labelled by: {labeller}",
-             f"- {len(out)} transactions labelled blind; disagreement "
+             "- Method: the labeller saw only `research/hand_label_sheet.csv` (txn, account "
+             "holders, direction, amount, description) and `employers.csv`, never the key; "
+             "rows shuffled so their order gives no hint.",
+             f"- {len(out)} transactions; disagreement "
              f"{len(disagree)}/{len(out)} = {len(disagree) / len(out):.1%}", "",
-             "| Generator | Human | Count |", "|---|---|---|",
-             *[f"| {g} | {h} | {n} |" for (g, h), n in pairs.most_common()], "",
-             "Each disagreement: who is wrong, and what was fixed.", "",
-             *[f"- {o['txn_id']}: generator {o['generator_category']}, human "
-               f"{o['human_category']}: {o['cause']}" for o in disagree]]  # fmt: skip
+             "## Agreement by category", "",
+             "| Category | Agree | Labelled |", "|---|---|---|",
+             *[f"| {c} | {a} | {n} |" for c, (a, n) in sorted(by_category.items())], "",
+             "## Disagreements (who is wrong, and what was fixed)", "",
+             *(["| Generator | Human | Count |", "|---|---|---|",
+                *[f"| {g} | {h} | {n} |" for (g, h), n in pairs.most_common()], "",
+                *[f"- {o['txn_id']}: generator {o['generator_category']}, human "
+                  f"{o['human_category']}: {o['cause']}" for o in disagree]]
+               if disagree else ["None."]), "",
+             "## Rows the labeller was unsure about", "",
+             *([f"- {o['txn_id']} `{r['description']}` -> {o['human_category']}: {r['note'].strip()}"
+                for o, r in unsure] or ["None."])]  # fmt: skip
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines[:3]))
 
