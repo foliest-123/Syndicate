@@ -1,0 +1,24 @@
+[Unit]
+Description=ROIzor Studio API (usecase.studio_api)
+After=network.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__APP_DIR__
+# Model credentials from Azure Key Vault (empty vault name = use .env only).
+# /run is in memory: secrets never touch the disk, and these values beat .env.
+RuntimeDirectory=studio-api
+RuntimeDirectoryMode=0700
+Environment=KEY_VAULT_NAME=__KEY_VAULT__
+ExecStartPre=/bin/bash -c 'if [ -n "$KEY_VAULT_NAME" ]; then exec __APP_DIR__/deploy/azure/fetch_secrets.sh "$KEY_VAULT_NAME" /run/studio-api/secrets.env; fi'
+EnvironmentFile=-/run/studio-api/secrets.env
+ExecStart=__UV__ run --env-file .env python -m usecase.studio_api
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+# nginx sets X-Studio-User to the Entra ID account; the API records it as the approver.
+Environment=STUDIO_TRUST_AUTH_HEADER=1
+
+[Install]
+WantedBy=multi-user.target
