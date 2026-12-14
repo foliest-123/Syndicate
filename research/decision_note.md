@@ -14,8 +14,8 @@ accuracy, cost and how many final loan decisions change.
 | Method | How it works | Cost per 10k txns |
 |---|---|---|
 | rules_only | Ordered keyword rules on the description and direction, own-transfer check on both legs, employer names from `employers.csv`, injection text ignored | $0 |
-| model_only | Every distinct description goes to the model (GPT-6.2-Sol) in batches of 50, with the 16 definitions, direction limits and validated JSON output repaired once | $6.69 |
-| hybrid | Rules first; descriptions the rules place with confidence below 0.8 go to the model; if the model fails, the rule category stays | $0.85 |
+| model_only | Every distinct description goes to the model (GPT-6.2-Sol) in batches of 50, with the 16 definitions, direction limits and validated JSON output repaired once | $6.78 |
+| hybrid | Rules first; descriptions the rules place with confidence below 0.8 go to the model; if the model fails, the rule category stays | $0.49 |
 
 ## Data
 
@@ -37,7 +37,7 @@ accuracy, cost and how many final loan decisions change.
 | Accuracy, hard set | 76.7% | 98.3% | **100%** |
 | …SCHEMA wording (30) | 100% | 100% | 100% |
 | …new merchants and phrasing (30) | **53.3%** | 96.7% | **100%** |
-| Cost per 10k transactions | $0 | $6.69 | $0.85 |
+| Cost per 10k transactions | $0 | $6.78 | $0.49 (500 labelled) to $0.85 (hard set mix) |
 | Final decisions changed vs rules (slice) | – | 0 of 10 | 0 of 50 |
 | If the model is unavailable | – | 6 of 10 decisions change | no change |
 
@@ -47,7 +47,7 @@ All costs are at the repo's placeholder price ($5 / $25 per million tokens) unti
 
 Use **hybrid**, the default in `usecase/usecase.yaml`:
 - On wording the rules know, they already give 100%, and the model changes nothing.
-- On unfamiliar wording, the case for the judges' data from the other team's generator, rules fall to 53%, and hybrid reaches 100% for about an eighth of model_only's cost.
+- On unfamiliar wording, the case for the judges' data from the other team's generator, rules fall to 53%, and hybrid reaches 100% for a fraction of model_only's cost ($0.49 vs $6.78 per 10k).
 - Hybrid also degrades safely: if the model fails, it keeps the rule answer, while model_only collapsed to "other" and changed 6 of 10 decisions.
 
 **When we would choose differently:**
@@ -57,10 +57,10 @@ Use **hybrid**, the default in `usecase/usecase.yaml`:
 ## What failed (and what we did)
 
 1. **The generator mixed merchants across categories,** for example "CITYLUME ELECTRICITY/TRIP" as travel. That capped any categoriser at about 80% (rules: 81.8%). We gave each category its own merchant pool, so the description now matches its category, as SCHEMA §5 requires.
-2. **Our first model test was unfair.** The labelled-only slice dropped the second leg of own transfers, so 19 "model errors" were own transfers nobody could detect (hybrid 96.2%, model_only 95.9%). We found it from the error list, kept each partner leg, and rules then went 481 → 500/500 on the slice and model_only to 99.8%.
+2. **Our first model test was unfair.** The labelled-only slice dropped the second leg of own transfers, so 19 "model errors" were own transfers nobody could detect (hybrid 96.2%, model_only 95.9%). We found it from the error list, kept each partner leg, and rules then went 481 → 500/500 on the slice, hybrid to 100% and model_only to 99.8%. model_only's one remaining miss is `ACH/EMI/HL9700/AMBERLEAF AUTO FINANCE`: the key says home loan, the model says auto loan, because our generator gives home loans to an auto lender.
 3. **The run budget ran out before the agent.** In a full `make eval` with the model, categorisation used the whole $2 run cap after about 2,900 of 36,500 low-confidence contexts, so the underwriting agent got no budget (15 cases stopped at step 0; the rules' decisions stood, 130/130). Next step: give categorisation its own spend cap so the agent always has a share.
 4. **The model endpoint was intermittently unreachable** (connection refused). Our blocks fell back to rules as designed. The research scripts now mark any run with 0 model calls as INVALID instead of reporting fallback numbers as results.
-5. **Hand-labelled set: pending.** The 100-row blind sheet is `research/hand_label_sheet.csv`; disagreement rate: TO FILL (run `python -m research.hand_labels score`).
+5. **Hand-labelled set: 0/100 disagreements.** `research/hand_label_report.md`. First pass by our AI coding assistant, blind (it saw only the sheet, never the key), then reviewed by a team member. A 0% rate is expected after fix 1: the descriptions are templates whose merchant now matches the category. Before that fix, the same check would have flagged rows like "CITYLUME ELECTRICITY/TRIP", which is how fix 1 was found. Uncertain rows are noted in the sheet: own transfers (the matching leg is not visible), an untraceable "NEFT/CR/UTR" credit and a gas company billed as "BROADBAND".
 
 ## Open questions
 

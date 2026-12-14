@@ -9,17 +9,19 @@ million input / output tokens); the real price is not set yet.
 | Method | Accuracy | Cost per 10k txns | Model calls | Runs |
 |---|---|---|---|---|
 | rules_only | 100.0% | $0 | 0 | full pipeline, all 394,320 transactions |
-| hybrid | 96.2% measured, **100% after removing a test artefact** (see note) | $0.85 (0.84-0.87) | 2 | 3 repeats, identical |
-| model_only | 95.9% measured (95.8-96.0), **99.8% after the artefact fix** (1 run) | $6.69 (6.68-6.70) | 10 | 3 repeats + 1 corrected run |
+| hybrid | **100.0%** (100.0-100.0) | **$0.49** | 1 | 3 valid repeats, identical |
+| model_only | 99.8% (99.8-99.8) | $6.78 (6.76-6.80) | 10 | 3 valid repeats |
 
-Note (a fault in our test, found and fixed): to stay in budget, the model methods ran on a
-slice holding only the 500 labelled rows. Own transfers are recognised only when both legs
-are present, and the slice dropped the second leg, so all 19 hybrid errors (and 19 of
-model_only's ~21) were own transfers that no method could get right. The slice now keeps
-each partner leg (rules_only on the slice: 481/500 before, 500/500 after). One corrected
-model_only run gave 99.8%; the corrected hybrid rerun could not be completed because the
-Azure endpoint became unreachable (connection refused). All 19 earlier hybrid errors were
-this artefact, so hybrid's accuracy on these 500 is 100%.
+model_only's one miss: `ACH/EMI/HL9700/AMBERLEAF AUTO FINANCE`. The key says
+home_loan_payment (the HL prefix); the model says loan_payment (an auto-finance lender).
+Our generator gives home loans to any lender in its pool, so this is arguably a generator
+quirk rather than a model error.
+
+Test fault found and fixed: to stay in budget, the model methods run on a slice holding the
+500 labelled rows. Own transfers count only when both legs are present, and the first version
+of the slice dropped the second leg, so 19 errors (hybrid 96.2%, model_only 95.9%) were own
+transfers no method could get right. The slice now keeps each partner leg (rules_only on the
+slice: 481/500 before, 500/500 after); the numbers above are after the fix.
 
 ## 2. Hard set: wording our generator never writes (research/testset/hard_descriptions.csv)
 
