@@ -186,7 +186,10 @@ def calculate_savings_metrics(
             )
             for month, balance in zip(months, balances, strict=True)
         ],
-        sum(current > previous for previous, current in zip(balances, balances[1:])),
+        sum(
+            current > previous
+            for previous, current in zip(balances, balances[1:], strict=False)
+        ),
         balances[-1] - balances[0],
         [
             Evidence(

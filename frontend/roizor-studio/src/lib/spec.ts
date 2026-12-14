@@ -62,7 +62,14 @@ function read(): Store {
   let store = EMPTY;
   try {
     const v = raw ? (JSON.parse(raw) as Partial<Store>) : null;
-    if (v && typeof v === "object") store = { intake: v.intake ?? null, spec: v.spec ?? null };
+    if (v && typeof v === "object") {
+      const spec = v.spec;
+      // Discard only the untouched automatic draft from the former fixed-page integration.
+      const automaticBankingDraft = spec?.area === "retail-banking" && spec.graph === null
+        && spec.title === "Syndicate · Home-loan pre-approval" && spec.owner === "Credit officer"
+        && spec.values.goal === "Identify home-loan intent and pre-underwrite existing deposit customers";
+      store = { intake: v.intake ?? null, spec: automaticBankingDraft ? null : spec ?? null };
+    }
   } catch {
     store = EMPTY;
   }

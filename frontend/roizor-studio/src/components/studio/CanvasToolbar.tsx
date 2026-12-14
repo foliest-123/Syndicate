@@ -51,6 +51,7 @@ export function AddButton({ label, open, onOpen, onClose, onPick, variant = "pri
 }
 
 export type CanvasToolbarProps = {
+  actualRun?: boolean;
   zoom: number;
   minZoom: number;
   maxZoom: number;
@@ -113,7 +114,7 @@ export function CanvasToolbar(p: CanvasToolbarProps) {
         </Tooltip>
       )}
       {p.onRun && (
-        <Tooltip content="Test run: run the steps with sample data" side="top" delay={300}>
+          <Tooltip content={p.actualRun ? "Test run: execute the connected banking blocks as a dry run" : "Test run: run the steps with sample data"} side="top" delay={300}>
           <Button variant="primary" size="sm" className="flow-toolbar__labelled" icon={<Icon icon={PlayIcon} />} loading={p.running} onClick={p.onRun}>
             {p.running ? "Running" : "Test run"}
           </Button>

@@ -295,10 +295,16 @@ def _summary(
 def _load_policy(ctx: BlockContext, folder: str) -> dict[str, str]:
     """Clause ref -> text from the policy documents, or clean.policy_clauses."""
     clauses: dict[str, str] = {}
-    try:
-        documents = ctx.store.documents(folder)
-    except StoreError:
-        documents = []
+    documents: list[dict[str, str]] = []
+    # The named folder first, then the data folder root (the runner exposes
+    # DATA_DIR/*.md as documents("root"); data/SCHEMA.md C2 default).
+    for name in (folder, "root"):
+        try:
+            documents = ctx.store.documents(name)
+        except StoreError:
+            continue
+        if documents:
+            break
     for doc in documents:
         current: str | None = None
         for line in doc["text"].splitlines():

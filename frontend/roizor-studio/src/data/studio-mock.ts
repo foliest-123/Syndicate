@@ -25,6 +25,7 @@ import {
 import { allSubjectAreas, subjectBlockKinds, type SubjectArea, type SubjectBlock, type SubjectBlockType } from "./taxonomy";
 import type { IconData } from "@/lib/icons";
 import type { Notice } from "@/components/ui/notification-stack";
+import { syndicateBlockTypes } from "./syndicate";
 
 export type StepKind = "trigger" | "automated" | "ai" | "check" | "approval" | "exception";
 
@@ -441,4 +442,6 @@ export const notices: Notice[] = [
     pattern: "rays",
   },
 ];
+
+Object.assign(blockTypes, syndicateBlockTypes);
 

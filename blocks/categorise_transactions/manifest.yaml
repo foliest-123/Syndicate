@@ -42,6 +42,10 @@
     "batch_size": {
       "default": 50,
       "description": "Model batch size, 1 to 200 unique contextual descriptions."
+    },
+    "max_output_tokens": {
+      "default": 8192,
+      "description": "Output-token allowance per model response, including the existing repair call's separate allowance; range 1024 to 65536. Reasoning-capable providers may count reasoning against this limit."
     }
   },
   "use_case_types": [
