@@ -1,9 +1,9 @@
 # Banking pass-test scorecard
 
-- Data: `data/out`
-- Generated: 2026-12-14 08:30 UTC
+- Data: `data\out`
+- Generated: 2026-12-14 14:16 UTC
 - Run: ok, 10 steps
-- Cost $0.000000; 0 model calls; 11.6s
+- Cost $2.003115; 119 model calls; 385.9s
 
 - Statement 2; seed 42
 

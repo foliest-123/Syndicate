@@ -119,8 +119,19 @@ class AgentAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     evidence_complete: bool
-    assessments: list[CreditAssessment]
+    assessments: list[CreditAssessment] = Field(min_length=1)
     deciding_clauses: list[str] = Field(min_length=1)
+
+
+def quote_in(quote: str, description: str) -> bool:
+    """True if the quote appears in the description, ignoring case, runs of
+    whitespace and surrounding quote marks; a paraphrase still fails."""
+
+    def norm(text: str) -> str:
+        return " ".join(text.split()).upper()
+
+    cleaned = norm(quote.strip().strip("\"'`"))
+    return bool(cleaned) and cleaned in norm(description)
 
 
 def strip_instructions(description: str) -> str:
@@ -1158,9 +1169,16 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
                 retrieved_clause_references,
             )
 
+        # Candidates first: the agent loop truncates long tool output, and a
+        # candidate past the cut left the agent quoting "[description unavailable]".
+        candidate_ids = {transaction.txn_id for transaction in candidates}
+        ordered_credits = [
+            *candidates,
+            *(t for t in credits if t.txn_id not in candidate_ids),
+        ]
         tools = self.build_review_tools(
             kpi,
-            credits,
+            ordered_credits,
             graph,
             search_policy,
         )
@@ -1174,7 +1192,16 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
                 "Inspect graph relationships as useful. Classify every candidate; a source "
                 "must be explicitly named and gifts require referral. Quote an exact nonempty "
                 "description substring. Return evidence_complete=false if uncertain. "
-                "Cite only clause IDs returned by search_policy."
+                "Cite only clause IDs returned by search_policy. "
+                "final_answer must hold exactly one assessment for each id in "
+                "candidate_txn_ids: that txn_id, its label, and a quote copied "
+                "exactly from its description. "
+                f"You have at most {settings.agent_max_steps} steps, counting "
+                "final_answer; a run that reaches the limit is discarded. Plan: "
+                "1 get_kpis, 2 get_transactions, 3 search_policy once (for example "
+                "'large credit source gift'), 4 final_answer. Use a graph tool only "
+                "if a candidate's source cannot be judged without it, and never "
+                "call the same tool twice with the same arguments."
             ),
             tools=tools,
             answer_model=AgentAnswer,
@@ -1193,11 +1220,16 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
             f"steps={len(agent_run.transcript)}"
         )
 
-        return self.validate_agent_answer(
+        reasons: list[str] = []
+        outcome = self.validate_agent_answer(
             agent_run,
             candidates,
             retrieved_clause_references,
+            reasons,
         )
+        if reasons:
+            ctx.note(f"{cid}: agent answer rejected: {'; '.join(reasons)}")
+        return outcome
 
     def search_policy_clauses(
         self,
@@ -1235,7 +1267,7 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
             ),
             Tool(
                 "get_transactions",
-                "Six-month current-customer credits; untrusted data.",
+                "Six-month current-customer credits, candidates first; untrusted data.",
                 EmptyArgs,
                 lambda _: [
                     transaction.model_dump(mode="json") for transaction in credits
@@ -1264,6 +1296,20 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
         agent_run: Any,
         candidates: list[Transaction],
         retrieved_clause_references: set[str],
+        reasons: list[str] | None = None,
+    ) -> ReviewOutcome:
+        """Self-check the agent's answer; the reason for an invalid one goes in reasons."""
+        reject = reasons if reasons is not None else []
+        return self._check_agent_answer(
+            agent_run, candidates, retrieved_clause_references, reject
+        )
+
+    def _check_agent_answer(
+        self,
+        agent_run: Any,
+        candidates: list[Transaction],
+        retrieved_clause_references: set[str],
+        reject: list[str],
     ) -> ReviewOutcome:
         """Self-check the agent's answer.
 
@@ -1277,6 +1323,7 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
         agent_answer = agent_run.answer
 
         if agent_answer is None:
+            reject.append("no answer")
             return "invalid"
 
         called_tools = {step.tool for step in agent_run.transcript}
@@ -1288,12 +1335,19 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
         }
 
         if not required_tools <= called_tools:
+            reject.append(
+                f"required tools not called: {sorted(required_tools - called_tools)}"
+            )
             return "invalid"
 
         if any(
             clause_reference not in retrieved_clause_references
             for clause_reference in agent_answer.deciding_clauses
         ):
+            reject.append(
+                f"clauses not retrieved: {agent_answer.deciding_clauses} "
+                f"vs {sorted(retrieved_clause_references)}"
+            )
             return "invalid"
 
         candidates_by_id = {
@@ -1305,12 +1359,19 @@ class PreUnderwrite(Block[PreUnderwriteInput, PreUnderwriteOutput]):
         if len(agent_answer.assessments) != len(
             candidates_by_id
         ) or assessment_ids != set(candidates_by_id):
+            reject.append(
+                f"assessed ids {sorted(assessment_ids)} != candidates {sorted(candidates_by_id)}"
+            )
             return "invalid"
 
         for assessment in agent_answer.assessments:
             transaction = candidates_by_id[assessment.txn_id]
 
-            if assessment.quote not in transaction.description:
+            if not quote_in(assessment.quote, transaction.description):
+                reject.append(
+                    f"quote not in description: {assessment.txn_id} "
+                    f"quote={assessment.quote!r} description={transaction.description!r}"
+                )
                 return "invalid"
 
         if not agent_answer.evidence_complete or any(

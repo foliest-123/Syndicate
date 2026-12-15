@@ -12,6 +12,7 @@ import argparse
 import contextlib
 import copy
 import json
+import os
 import re
 import threading
 import uuid
@@ -583,6 +584,9 @@ class Handler(BaseHTTPRequestHandler):
             self.explain(parts[4], parts[6])
             return
         try:
+            if path.path == "/api/syndicate/me":
+                self.send_json(200, {"email": signed_in_user(self.headers)})
+                return
             if path.path == "/api/syndicate/model":
                 with LOCK:
                     self.send_json(200, model_configuration())
@@ -781,6 +785,10 @@ class Handler(BaseHTTPRequestHandler):
                         if offer_action == "approve"
                         else revoke_approval
                     )
+                    user = signed_in_user(self.headers)
+                    if user:
+                        # The signed-in user is the reviewer, whatever the browser sent.
+                        payload["reviewer"] = user
                     result = action(job, payload, **approval_context(job))
                     self.send_json(200, result)
                 return
@@ -799,6 +807,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": str(error)})
         except Exception as error:
             self.send_json(500, {"error": f"{type(error).__name__}: {error}"})
+
+
+def signed_in_user(headers: Any) -> str | None:
+    """The Entra ID user that nginx/oauth2-proxy signed in, when deployed behind it.
+
+    Trusted only when STUDIO_TRUST_AUTH_HEADER=1 (set by the VM's systemd unit), where
+    the API listens on 127.0.0.1 and nginx always overwrites the header.
+    """
+    if os.environ.get("STUDIO_TRUST_AUTH_HEADER") != "1":
+        return None
+    user = (headers.get("X-Studio-User") or "").strip()
+    return user or None
 
 
 def main() -> None:

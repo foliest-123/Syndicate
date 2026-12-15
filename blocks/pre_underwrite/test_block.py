@@ -386,3 +386,13 @@ def answer(
 )
 def test_agent_review_outcomes(run: SimpleNamespace, outcome: str) -> None:
     assert PreUnderwrite().validate_agent_answer(run, [CREDIT], {"§8.7"}) == outcome
+
+
+def test_quote_check_ignores_case_spacing_and_quote_marks_only() -> None:
+    from .block import quote_in
+
+    description = "NEFT/SALE PROCEEDS/FLAT 12 TOWER B"
+    assert quote_in("sale  proceeds", description)
+    assert quote_in('"SALE PROCEEDS/FLAT 12"', description)
+    assert not quote_in("proceeds from selling a flat", description)
+    assert not quote_in('""', description)
