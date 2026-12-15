@@ -1,6 +1,6 @@
 # Hand-labelled set
 
-- Labelled by: first pass by the AI assistant (Kiro), blind; reviewed by Ajay, no labels changed
+- Labelled by: first pass by the AI assistant (Kiro), blind; reviewed by Ajay, no labels changed. Human-only blind check of 30 random rows by Vijay: 26/30 agree with the key (see decision note item 8)
 - Method: the labeller saw only `research/hand_label_sheet.csv` (txn, account holders, direction, amount, description) and `employers.csv`, never the key; rows shuffled so their order gives no hint.
 - 100 transactions; disagreement 0/100 = 0.0%
 
