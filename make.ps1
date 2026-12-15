@@ -23,6 +23,13 @@ $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 $env:PYTHONUTF8 = "1"   # policy text contains the section sign; use UTF-8 everywhere
 
+if (($Target -ne "help") -and (-not (Get-Command uv -ErrorAction SilentlyContinue))) {
+    Write-Host "uv is not installed or not on PATH. Install it, then open a new terminal:" -ForegroundColor Red
+    Write-Host '  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"'
+    Write-Host "See https://docs.astral.sh/uv/ - Python 3.11+ is also required."
+    exit 1
+}
+
 function Invoke-Uv {
     param([string[]]$UvArgs, [switch]$NoEnv)
     $prefix = @("run")
