@@ -68,7 +68,7 @@ Use **hybrid**, the default in `usecase/usecase.yaml`:
    - 12 of 15 cases hit the 8-step cap: the prompt had no plan and no step limit. Fixed with a 4-step plan in the prompt; all 15 then answered in 6-7 steps.
    - Every answer had an empty `assessments` list: the schema allowed it and the prompt never asked. Fixed with `min_length=1` and an explicit instruction.
    - Every quote read "[description unavailable]": `get_transactions` returned all six-month credits, and the agent loop cuts tool output at 3,000 characters, so the credit to judge fell past the cut. Fixed by putting candidates first.
-   In every case the rules' decision stood, so the pass test held (130/130). Rejection reasons are now written to the run record. The agent's accepted-answer rate after these fixes is still to be measured.
+   In every case the rules' decision stood, so the pass test held (130/130). Rejection reasons are now written to the run record. After these fixes (15 Dec, full `make eval`, $3 run cap): 15 of 15 cases answered in 4 steps, none capped or rejected, $0.52 in all ($0.035 a case, about 6 s). All 15 were planted offers with a named large-deposit source; the agent confirmed every source, matching the key (15/15). Limit: the agent only sees credits the rules already treat as sourced, so it has not yet had to overrule them; a test set of unclear or injected sources is next.
 7. **Our data folder went stale.** A blind check on 14 Dec disagreed with the key on 20/100: `data/out` had been generated before the per-category merchant pools (fix 1), and our rules still scored 100% because they had learned the same suffix quirk. After regenerating, 1/100 (`research/stale_data_check/report.md`). We now regenerate before every eval.
 
 ## Open questions
