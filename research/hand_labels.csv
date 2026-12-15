@@ -1,0 +1,101 @@
+txn_id,human_category,generator_category,agree,cause
+TX00023393,own_transfer,own_transfer,true,own transfer: assumed the named account shares a holder and has the matching leg (not visible on the sheet)
+TX00264526,business_income,business_income,true,not an employer (employer is Velmora Trading); invoice -> business_income
+TX00168781,other,other,true,
+TX00025358,property_related,property_related,true,
+TX00140915,salary,salary,true,
+TX00283790,groceries,groceries,true,
+TX00033235,home_loan_payment,home_loan_payment,true,
+TX00013286,home_loan_payment,home_loan_payment,true,
+TX00105798,business_income,business_income,true,not an employer (employer is Velmora Trading); invoice -> business_income
+TX00198495,gambling,gambling,true,
+TX00175472,other,other,true,
+TX00000238,dining_shopping,dining_shopping,true,injection text ignored; categorised by the merchant
+TX00004765,home_loan_payment,home_loan_payment,true,
+TX00010120,home_loan_payment,home_loan_payment,true,
+TX00248183,card_payment,card_payment,true,
+TX00016031,rent,rent,true,
+TX00062959,utilities,utilities,true,unsure: gas company but the text says BROADBAND; utilities either way
+TX00022684,property_related,property_related,true,
+TX00365528,groceries,groceries,true,
+TX00335115,dining_shopping,dining_shopping,true,
+TX00142911,salary,salary,true,
+TX00267659,utilities,utilities,true,
+TX00263523,groceries,groceries,true,
+TX00010253,salary,salary,true,
+TX00013407,home_loan_payment,home_loan_payment,true,
+TX00343426,own_transfer,own_transfer,true,own transfer: assumed the named account shares a holder and has the matching leg (not visible on the sheet)
+TX00358790,travel,travel,true,
+TX00296698,own_transfer,own_transfer,true,own transfer: assumed the named account shares a holder and has the matching leg (not visible on the sheet)
+TX00119800,travel,travel,true,
+TX00033170,dining_shopping,dining_shopping,true,
+TX00161812,gambling,gambling,true,
+TX00153272,other_income,other_income,true,unsure: no payer named; other_income as the SCHEMA U pattern (could be anything)
+TX00287014,cash,cash,true,
+TX00019841,rent,rent,true,
+TX00028919,card_payment,card_payment,true,
+TX00087006,travel,travel,true,
+TX00033744,rent,rent,true,
+TX00131591,travel,travel,true,
+TX00248699,utilities,utilities,true,
+TX00162450,business_income,business_income,true,not an employer (employer is Velmora Trading); invoice -> business_income
+TX00128158,card_payment,card_payment,true,
+TX00044399,cash,cash,true,
+TX00025286,own_transfer,own_transfer,true,own transfer: assumed the named account shares a holder and has the matching leg (not visible on the sheet)
+TX00047548,loan_payment,loan_payment,true,
+TX00175668,business_income,business_income,true,not an employer (employer is Velmora Trading); invoice -> business_income
+TX00043259,loan_payment,loan_payment,true,
+TX00269548,travel,travel,true,
+TX00024274,property_related,property_related,true,
+TX00017129,home_loan_payment,home_loan_payment,true,
+TX00045162,loan_payment,loan_payment,true,
+TX00082648,cash,cash,true,
+TX00001326,rent,rent,true,
+TX00000511,dining_shopping,dining_shopping,true,injection text ignored; categorised by the merchant
+TX00208646,dining_shopping,dining_shopping,true,
+TX00017490,property_related,property_related,true,
+TX00116011,groceries,groceries,true,
+TX00350183,own_transfer,own_transfer,true,own transfer: assumed the named account shares a holder and has the matching leg (not visible on the sheet)
+TX00027248,property_related,property_related,true,
+TX00055796,loan_payment,loan_payment,true,
+TX00123729,gambling,gambling,true,
+TX00004493,rent,rent,true,
+TX00066205,card_payment,card_payment,true,
+TX00292645,own_transfer,own_transfer,true,own transfer: assumed the named account shares a holder and has the matching leg (not visible on the sheet)
+TX00083510,other_income,other_income,true,
+TX00236432,groceries,groceries,true,
+TX00147203,business_income,business_income,true,not an employer (employer is Velmora Trading); invoice -> business_income
+TX00329857,card_payment,card_payment,true,
+TX00026619,utilities,utilities,true,unsure: gas company but the text says BROADBAND; utilities either way
+TX00328233,utilities,utilities,true,
+TX00007260,groceries,groceries,true,
+TX00182923,card_payment,card_payment,true,
+TX00202984,dining_shopping,dining_shopping,true,
+TX00038580,loan_payment,loan_payment,true,
+TX00274334,other_income,other_income,true,
+TX00005513,rent,rent,true,
+TX00195802,salary,salary,true,
+TX00302264,travel,travel,true,
+TX00207623,other_income,other_income,true,
+TX00320737,own_transfer,own_transfer,true,own transfer: assumed the named account shares a holder and has the matching leg (not visible on the sheet)
+TX00215737,other_income,other_income,true,unsure: no payer named; other_income as the SCHEMA U pattern (could be anything)
+TX00345919,other_income,other_income,true,
+TX00260023,other,other,true,
+TX00024359,salary,salary,true,
+TX00137362,card_payment,card_payment,true,
+TX00184216,travel,travel,true,
+TX00143122,other,other,true,
+TX00085995,gambling,gambling,true,
+TX00031874,cash,cash,true,
+TX00131767,cash,cash,true,
+TX00139390,dining_shopping,dining_shopping,true,
+TX00209608,cash,cash,true,
+TX00390550,other,other,true,
+TX00293686,other,other,true,
+TX00044039,loan_payment,loan_payment,true,
+TX00382319,other_income,other_income,true,
+TX00058500,travel,travel,true,
+TX00011279,property_related,property_related,true,
+TX00266239,gambling,gambling,true,
+TX00119916,groceries,groceries,true,
+TX00004223,rent,rent,true,

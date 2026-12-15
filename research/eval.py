@@ -479,6 +479,47 @@ def build_banking_scorecard(
     )
 
 
+def agent_lines(run: Any) -> list[str]:
+    """How the underwriting agent fared in this run, from pre_underwrite's notes.
+
+    Reported because a capped or rejected case quietly falls back to the rules.
+    """
+    step = next(
+        (
+            s
+            for s in run.record.steps
+            if s.record and s.record.block == "pre_underwrite"
+        ),
+        None,
+    )
+    if step is None or step.record is None:
+        return []
+    notes = step.record.notes
+    stops = [n.split("stop=", 1)[1].split(";", 1)[0] for n in notes if "stop=" in n]
+    if not stops:
+        return [
+            "",
+            "## Underwriting agent",
+            "",
+            "- No agent cases this run (no model, or no candidates).",
+        ]
+    rejected = sum("agent answer rejected" in n for n in notes)
+    calls = len(step.record.model_calls)
+    cost = step.record.cost_usd
+    cases = len(stops)
+    return [
+        "",
+        "## Underwriting agent",
+        "",
+        "| Cases | Answered | Hit step cap | Hit budget | Model error | Rejected by self-check | Model calls | Cost | Cost per case |",
+        "|---|---|---|---|---|---|---|---|---|",
+        f"| {cases} | {stops.count('answer')} | {stops.count('step_cap')} | {stops.count('budget')} "
+        f"| {stops.count('model_error')} | {rejected} | {calls} | ${cost:.4f} | ${cost / cases:.4f} |",
+        "",
+        "A capped, failed or rejected case keeps the rules' decision. Rejection reasons are in the run record.",
+    ]
+
+
 def technique_lines(data_dir: Path) -> list[str]:
     """With-and-without numbers for each claimed technique (offline).
 
@@ -530,7 +571,7 @@ def main() -> None:
     except (OSError, ValueError) as error:
         scoring_error = True
         result_error = str(error)
-    lines = build_scorecard_header(run, results, data_dir)
+    lines = build_scorecard_header(run, results, data_dir) + agent_lines(run)
     if results is None:
         scoring_error = True
         lines.append("- Results unavailable or invalid: " + result_error)
