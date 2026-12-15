@@ -8,7 +8,15 @@ contract in `contract/` and nothing else.
 ## Start in 10 minutes
 
 You need **Python 3.11+** and **[uv](https://docs.astral.sh/uv/)**
-(`curl -LsSf https://astral.sh/uv/install.sh | sh`). No API key is needed to start.
+installed and on your PATH. No API key is needed to start.
+
+- macOS / Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
+- Windows (PowerShell): `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`,
+  then open a new terminal and check with `uv --version`.
+
+Every `make` / `make.ps1` target runs through uv; without it you get
+`'uv' is not recognized`. On Windows without `make`, use
+`powershell -ExecutionPolicy Bypass -File .\make.ps1 <target>` (same targets).
 
 ```bash
 make setup          # creates .venv in this folder and installs everything
