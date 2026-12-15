@@ -405,15 +405,22 @@ class ValidateData(Block[ValidateDataInput, ValidateDataOutput]):
         if inputs.policy_text is not None:
             return inputs.policy_text
 
-        try:
-            docs = ctx.store.documents(settings.policy_folder)
-        except StoreError:
-            issues.append(
-                "Supplied policy unavailable: pass policy_text or configure its dataset document folder; root policy loading needs runner integration"
-            )
-            return None
-
-        policies = [doc for doc in docs if doc["id"] == "credit_policy"]
+        # Our data: DATA_DIR/policy/; SCHEMA.md C2 default / other team: DATA_DIR root.
+        policies: list[dict[str, str]] = []
+        for folder in (settings.policy_folder, "root"):
+            try:
+                docs = ctx.store.documents(folder)
+            except StoreError:
+                continue
+            policies = [doc for doc in docs if doc["id"] == "credit_policy"]
+            if policies:
+                break
+        else:
+            if not policies:
+                issues.append(
+                    f"Supplied policy unavailable: no credit_policy in documents:{settings.policy_folder} or the data folder root"
+                )
+                return None
 
         if len(policies) != 1:
             issues.append("Exactly one supplied credit_policy document is required")
