@@ -1,9 +1,17 @@
 # Banking pass-test scorecard
 
 - Data: `data\out`
-- Generated: 2026-12-14 14:16 UTC
+- Generated: 2026-12-15 02:06 UTC
 - Run: ok, 10 steps
-- Cost $2.003115; 119 model calls; 385.9s
+- Cost $1.538045; 89 model calls; 272.0s
+
+## Underwriting agent
+
+| Cases | Answered | Hit step cap | Hit budget | Model error | Rejected by self-check | Model calls | Cost | Cost per case |
+|---|---|---|---|---|---|---|---|---|
+| 15 | 15 | 0 | 0 | 0 | 0 | 60 | $0.5213 | $0.0348 |
+
+A capped, failed or rejected case keeps the rules' decision. Rejection reasons are in the run record.
 
 - Statement 2; seed 42
 

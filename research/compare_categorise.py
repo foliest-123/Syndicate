@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import statistics
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,9 @@ from usecase.run import ROOT, run_usecase
 OUT = ROOT / "research" / "categorise_comparison.md"
 HARD = ROOT / "research" / "testset" / "hard_descriptions.csv"
 METHODS = ("rules_only", "model_only", "hybrid")
+
+
+FAILED = " **INVALID: 0 model calls (model unreachable; rows are rule fallbacks)**"
 
 
 def spread(values: list[float], fmt: str) -> str:
@@ -91,10 +95,24 @@ def labelled_only(
     small = _small_store(full.meta)
     for table in ("customers", "accounts", "employers"):
         small.load_rows(f"raw.{table}", full.query(f"SELECT * FROM raw.{table}"))
-    txns = [
-        r for r in full.query("SELECT * FROM raw.transactions") if r["txn_id"] in ids
-    ]
-    small.load_rows("raw.transactions", txns)
+    every = full.query("SELECT * FROM raw.transactions")
+    txns = [r for r in every if r["txn_id"] in ids]
+    # An own transfer is verified only when both legs are present (same date and
+    # amount, opposite direction, on the account its description names). Keep
+    # each labelled leg's partner too, or the slice turns verified transfers into
+    # unverified ones that no method may call own_transfer.
+    by_leg: dict[tuple[Any, Any, str, str], list[dict[str, Any]]] = {}
+    for row in every:
+        leg_key = (row["date"], row["amount"], row["direction"], row["account_id"])
+        by_leg.setdefault(leg_key, []).append(row)
+    partners: dict[str, dict[str, Any]] = {}
+    for row in txns:
+        other = "debit" if row["direction"] == "credit" else "credit"
+        for account in re.findall(r"\bAC\d{5}\b", str(row["description"]).upper()):
+            for leg in by_leg.get((row["date"], row["amount"], other, account), []):
+                if leg["txn_id"] not in ids:
+                    partners[leg["txn_id"]] = leg
+    small.load_rows("raw.transactions", [*txns, *partners.values()])
     small.load_rows("raw.label_queue", [{"txn_id": t} for t in sorted(ids)])
     ctx = make_context(store=small, model=model, settings={"mode": mode})
     result = CategoriseTransactions().run(CategoriseTransactionsInput(), ctx)
@@ -161,13 +179,16 @@ def main() -> None:
     runs: dict[str, list[dict[str, Any]]] = {}
     for mode in METHODS:
         repeats = args.repeats if (has_model and mode != "rules_only") else 1
-        if mode == "model_only":
+        if mode == "rules_only":
+            runs[mode] = [full_run(data_dir, mode)]
+        else:
+            # On the full history hybrid sends ~36,500 low-confidence contexts to
+            # the model (far over the run budget), so both model methods are
+            # measured on the same 500 labelled transactions.
             runs[mode] = [
                 labelled_only(data_dir, set(tx_key), mode, make_model())
                 for _ in range(repeats)
             ]
-        else:
-            runs[mode] = [full_run(data_dir, mode) for _ in range(repeats)]
     base = runs["rules_only"][0]["decisions"]
 
     model_note = (
@@ -194,9 +215,10 @@ def main() -> None:
         costs = [r["cost"] / max(1, r["transactions"]) * 10000 for r in rs]
         calls = [float(r["calls"]) for r in rs]
         if rs[0]["decisions"] is None:
+            bad = has_model and any(r["calls"] == 0 for r in rs)
             lines.append(
-                f"| {mode} (500 labelled only) | {spread(accs, '.1%')} | ${spread(costs, '.4f')} "
-                f"| {spread(calls, '.0f')} | not run (full history exceeds the budget) | - |"
+                f"| {mode} (500 labelled only){FAILED if bad else ''} | {spread(accs, '.1%')} | ${spread(costs, '.4f')} "
+                f"| {spread(calls, '.0f')} | not run on the full history (over the run budget) | - |"
             )
             continue
         changed = [
@@ -232,8 +254,9 @@ def main() -> None:
     for mode in METHODS:
         repeats = args.repeats if (has_model and mode != "rules_only") else 1
         results = [hard_set(mode, make_model()) for _ in range(repeats)]
+        bad = has_model and mode != "rules_only" and any(r[3] == 0 for r in results)
         lines.append(
-            f"| {mode} | {spread([r[0] for r in results], '.1%')} | "
+            f"| {mode}{FAILED if bad else ''} | {spread([r[0] for r in results], '.1%')} | "
             f"{spread([r[1]['schema'] for r in results], '.1%')} | "
             f"{spread([r[1]['hand'] for r in results], '.1%')} | "
             f"{spread([float(r[3]) for r in results], '.0f')} | ${spread([r[2] for r in results], '.4f')} |"

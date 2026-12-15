@@ -1,4 +1,8 @@
-# Hand-labelled set: blind labels vs generator labels
+# Stale-data check: blind labels vs generator labels (14 Dec)
+
+Not the official hand-labelled set (that is `research/hand_label_report.md`). This check, made
+with an earlier `research/hand_labels.py` (commit 760a64e), found that `data/out` predated the
+per-category merchant pools: 20/100 disagreements before regenerating, 1/100 after.
 
 - Data: `data\out`; 100 of the 500 key-labelled transactions, sampled with seed 2025.
 - Labeller saw description, direction, amount, account type, employment type and current employer name; not the generator's category.
